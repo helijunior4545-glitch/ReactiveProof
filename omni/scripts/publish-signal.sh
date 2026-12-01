@@ -2,9 +2,14 @@
 set -euo pipefail
 : "${ORIGIN_RPC:?}" "${ORIGIN_ADDRESS:?}" "${WATCHED_USER:?}" "${KEYSTORE_ACCOUNT:?}" "${SIGNAL_VALUE:?}" "${SIGNAL_RECEIPT:?}"
 [[ "${CONFIRM_TESTNET_SIGNAL:-}" == YES ]] || { echo "Explicit testnet signal confirmation required" >&2; exit 1; }
-[[ "$SIGNAL_VALUE" =~ ^[0-9]+$ ]]
+[[ "$SIGNAL_VALUE" =~ ^(0|[1-9][0-9]{0,77})$ ]]
+python3 - "$SIGNAL_VALUE" <<'PY'
+import sys
+if int(sys.argv[1]) >= 2**256:
+    raise SystemExit("Signal value exceeds uint256")
+PY
 [[ "$(cast chain-id --rpc-url "$ORIGIN_RPC")" == 84532 ]]
-[[ "$ORIGIN_ADDRESS" =~ ^0x[0-9a-fA-F]{40}$ && "$WATCHED_USER" =~ ^0x[0-9a-fA-F]{40}$ ]]
+[[ "$ORIGIN_ADDRESS" =~ ^0x[0-9a-fA-F]{40}$ && "$WATCHED_USER" =~ ^0x[0-9a-fA-F]{40}$ && "$ORIGIN_ADDRESS" != 0x0000000000000000000000000000000000000000 && "$WATCHED_USER" != 0x0000000000000000000000000000000000000000 ]]
 [[ "$(cast code "$ORIGIN_ADDRESS" --rpc-url "$ORIGIN_RPC")" != 0x ]]
 # Refuse to overwrite a receipt, including when a previous send was interrupted.
 (set -o noclobber; : > "$SIGNAL_RECEIPT")

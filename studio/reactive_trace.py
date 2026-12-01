@@ -57,7 +57,11 @@ def discover_trace(request):
     form=TraceForm(request.POST)
     if not form.is_valid():
         return JsonResponse({"errors":form.errors.get_json_data()},status=400)
-    plan=form.cleaned_data
+    return JsonResponse(trace_execution(form.cleaned_data))
+
+def trace_execution(plan):
+    """Run one bounded read-only trace with validated parameters."""
+    plan=dict(plan)
     plan["origin"]=plan["origin"].lower()
     report={"schema":"reactiveproof.trace-discovery.v1","status":"incomplete","correlation_verified":False,
             "stages":[],"limitation":"Bounded RPC search; missing events do not prove callback failure. Receipt correlation does not prove finality, deployed bytecode or callback authenticity."}
@@ -67,24 +71,24 @@ def discover_trace(request):
     first={"stage":"origin","chain_id":chain,"transaction":plan["origin"]}
     if not url:
         report["stages"].append(dict(first,status="not_configured"))
-        return JsonResponse(report)
+        return report
     try:
         first.update(inspect_receipt(url,chain,plan["origin"],raw,"origin"))
     except Exception:
         first["status"]="rpc_error"
     report["stages"].append(first)
     if first["status"]!="success":
-        return JsonResponse(report)
+        return report
     try:
         event_id,amount=origin_event(raw["origin"],plan)
     except (ValueError,KeyError,TypeError,OverflowError):
         first["status"]="event_mismatch"
-        return JsonResponse(report)
+        return report
     report["event_id"]=event_id
     report["value_raw"]=str(amount)
     if amount<plan["minimum"]:
         report["status"]="below_threshold"
-        return JsonResponse(report)
+        return report
     for stage,kind,end_key in (("reaction","reaction","reaction_end"),("destination","callback","destination_end")):
         chain,url=networks[stage]
         item={"stage":stage,"chain_id":chain}
@@ -112,4 +116,4 @@ def discover_trace(request):
         else:
             report["status"]="matched"
             report["correlation_verified"]=True
-    return JsonResponse(report)
+    return report

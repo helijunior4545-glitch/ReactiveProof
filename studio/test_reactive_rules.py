@@ -350,3 +350,47 @@ class RuleTests(TestCase):
             self.assertIn("no-store",response.headers["Cache-Control"])
             self.assertIn("private",response.headers["Cache-Control"])
         self.assertEqual(len(self.client.get(url).json()["drafts"]),1)
+
+    def test_local_trace_handoff(self):
+        import json
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+        from django.core.management import call_command, CommandError
+        from studio.reactive_correlation import topic, word
+        from studio.management.commands.trace_reactive_execution import load_deployment, receipt_parameters
+        from io import StringIO
+        address="0x"+"1"*40
+        tx="0x"+"1"*64
+        with TemporaryDirectory() as directory:
+            root=Path(directory)
+            addresses=root/"addresses.env"
+            addresses.write_text("ORIGIN_ADDRESS="+address+"\nREACTOR_ADDRESS=0x"+"2"*40+"\nDESTINATION_ADDRESS=0x"+"3"*40+"\nAUTOMATION_KIND=signal\nTRANSFER_DIRECTION=\nWATCHED_USER=0x"+"4"*40+"\nTHRESHOLD=100\n")
+            receipt=root/"signal.json"
+            log={"address":address,"topics":[topic("Signal(address,uint256,uint256)")],"logIndex":"0x3"}
+            receipt.write_text(json.dumps({"transactionHash":tx,"logs":[log]}))
+            plan=load_deployment(addresses)
+            self.assertEqual(receipt_parameters(receipt,plan),{"origin":tx,"log_index":"3"})
+            report={"correlation_verified":False,"status":"incomplete","stages":[]}
+            args={"deployment_dir":directory,"origin_receipt":str(receipt),"output":str(root/"trace.json"),"snapshot":str(root/"snapshot.json"),"stdout":StringIO()}
+            with patch("studio.management.commands.trace_reactive_execution.trace_execution",return_value=report),patch("studio.management.commands.trace_reactive_execution.call_command") as export:
+                with self.assertRaises(CommandError):
+                    call_command("trace_reactive_execution",**args)
+                export.assert_not_called()
+            self.assertEqual(json.loads((root/"trace.json").read_text()),report)
+            self.assertFalse((root/"snapshot.json").exists())
+            result={"correlation_verified":True,"status":"matched","stages":[{"stage":s,"transaction":"0x"+str(i)*64} for i,s in enumerate(("origin","reaction","destination"),1)]}
+            args["output"]=str(root/"matched.json")
+            with patch("studio.management.commands.trace_reactive_execution.trace_execution",return_value=result) as discover,patch("studio.management.commands.trace_reactive_execution.call_command") as export:
+                call_command("trace_reactive_execution",**args)
+                self.assertEqual(discover.call_args.args[0]["log_index"],3)
+                self.assertEqual(export.call_args.kwargs["destination"],"0x"+"3"*64)
+                with self.assertRaises(CommandError):
+                    call_command("trace_reactive_execution",**args)
+            receipt.write_text(json.dumps({"transactionHash":tx,"logs":[log,dict(log,logIndex="0x4")]}))
+            with self.assertRaises(ValueError):
+                receipt_parameters(receipt,plan)
+            self.assertEqual(receipt_parameters(receipt,plan,4)["log_index"],"4")
+            addresses.write_text(addresses.read_text()+"ORIGIN_RPC=$(bad)\n")
+            with self.assertRaises(ValueError):
+                load_deployment(addresses)

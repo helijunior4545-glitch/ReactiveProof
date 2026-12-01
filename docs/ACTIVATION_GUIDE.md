@@ -11,3 +11,15 @@ Official references: https://dev.reactive.network/origins-and-destinations and h
 7. Record public addresses and transaction hashes and prepare the video. Do not label a preview, funding check or mocked receipt as a live run.
 
 No funded signer is supplied, no transactions are broadcast by this version, and live execution has not been verified. Server read-only calls require configured RPCs and outbound HTTPS. No new dependencies or migrations.
+
+## V5.9.3-pre — Local execution handoff
+After successful deployment and publishing a qualifying origin event, configure REACTIVE_ORIGIN_RPC, REACTIVE_OMNI_RPC and REACTIVE_DESTINATION_RPC to the trusted endpoints. Use the generated addresses.env and saved origin receipt directly:
+
+```bash
+python manage.py trace_reactive_execution --settings=realmproof.settings_local \
+  --deployment-dir /absolute/deployment \
+  --origin-receipt /absolute/signal.json \
+  --output /tmp/reactive-trace.json \
+  --snapshot /tmp/reactive-public-run.json
+```
+The address file is parsed as data, not shell code; the origin receipt only identifies the transaction and event index. The server re-fetches it and looks up the matching reaction and callback within the latest 500 blocks on each network. Use --reaction-end and --destination-end to inspect older windows and --log-index for an ambiguous origin receipt. Each attempt requires a fresh output filename. Missing or ambiguous events produce a saved report and a nonzero exit; no snapshot is exported. Matched results optionally trigger a fresh RPC receipt export for review. No transaction, polling, auto-publication or funded execution occurs in this command. The operator must verify actual contract identity and callback provenance before publishing the snapshot.
