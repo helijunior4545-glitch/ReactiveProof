@@ -7,7 +7,9 @@ interface Vm { function prank(address) external; function expectRevert() externa
 contract MockSystem is IOmni {
     uint256 public requests;
     bytes public lastPayload;
-    function subscribe(uint256,address,uint256,uint256,uint256,uint256) external {}
+    function subscribe(uint256,address,uint256,uint256,uint256 topic2,uint256 topic3) external pure {
+        require(topic2 == 0xa65f96fc951c35ead38878e0f0b7a3c744a6f5ccc1476b313353ce31712313ad && topic3 == topic2, "wrong wildcard");
+    }
     function requestCallbackV_1_0(CallbackConfiguration_V_1_0 memory config) external { requests++; lastPayload=config.payload; }
 }
 contract CoreTest {

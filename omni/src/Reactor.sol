@@ -12,6 +12,7 @@ contract Reactor {
         uint256 op_code; uint256 block_hash; uint256 tx_hash; uint256 log_index;
     }
     address public constant SYSTEM = 0x8888888888888888888888888888888888888888;
+    uint256 public constant REACTIVE_IGNORE = 0xa65f96fc951c35ead38878e0f0b7a3c744a6f5ccc1476b313353ce31712313ad;
     uint256 public constant SIGNAL = uint256(keccak256("Signal(address,uint256,uint256)"));
     address public immutable owner;
     address public immutable origin;
@@ -21,6 +22,7 @@ contract Reactor {
     address public immutable watchedUser;
     address public recipient;
     mapping(bytes32 => bool) public processed;
+    event Activated(address indexed target);
     event Requested(bytes32 indexed id, address indexed user, uint256 value);
     constructor(uint256 source, address sourceContract, uint256 destination, address user, uint256 minimum) payable {
         require(source != 0 && destination != 0 && sourceContract != address(0) && user != address(0));
@@ -30,7 +32,8 @@ contract Reactor {
     function activate(address target) external {
         require(msg.sender == owner && recipient == address(0) && target != address(0));
         recipient = target;
-        IOmni(SYSTEM).subscribe(originChain, origin, SIGNAL, uint256(uint160(watchedUser)), type(uint256).max, type(uint256).max);
+        emit Activated(target);
+        IOmni(SYSTEM).subscribe(originChain, origin, SIGNAL, uint256(uint160(watchedUser)), REACTIVE_IGNORE, REACTIVE_IGNORE);
     }
     modifier onlySystem { require(msg.sender == SYSTEM, "system only"); _; }
     function react(LogRecord memory log_) external onlySystem {

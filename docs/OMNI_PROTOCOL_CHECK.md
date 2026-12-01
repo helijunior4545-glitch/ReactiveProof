@@ -1,0 +1,5 @@
+# Omni protocol check — 2026-12-01
+
+Sources: https://dev.reactive.network/reactive-contracts ; https://dev.reactive.network/callback-contracts ; https://dev.reactive.network/origins-and-destinations ; https://github.com/Reactive-Network/reactive-lib-omni/blob/master/src/base/AbstractReactive.sol ; https://github.com/Reactive-Network/reactive-lib-omni/blob/master/src/base/AbstractPayer.sol .
+
+Corrected subscription wildcard to the official REACTIVE_IGNORE value. Mock subscription rejects incorrect wildcard. Official documentation confirms Base Sepolia 84532, Lasna 5318007, Unichain Sepolia 1301 and destination proxy in deployment.env.example. System address and callback sender injection align with existing guards. Official payer uses authorized value transfer to provider; local implementation is not inherited and debt settlement remains pending. Full upstream ABI comparison and pinned official library integration remain pending. RPC endpoints not live-tested; external Base and Unichain RPCs are proposed defaults. No deployment or callback claimed.
