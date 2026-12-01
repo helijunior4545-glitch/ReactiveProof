@@ -24,3 +24,20 @@ class AccountRulesTests(TestCase):
         self.assertEqual(self.client.post(detail,{"name":"Invalid","threshold":-1}).status_code,400)
         self.assertEqual(self.client.delete(detail).status_code,200)
         self.assertEqual(self.client.get(detail).status_code,404)
+
+    def test_lifecycle_and_audit(self):
+        from studio.models import AutomationAudit
+        self.client.force_login(self.a)
+        rule=self.client.post(self.url,{"name":"Lifecycle","threshold":100}).json()
+        detail=reverse("reactive_account_rule",args=[rule["id"]])
+        self.assertEqual(self.client.post(detail,{"action":"activate"}).status_code,409)
+        self.assertEqual(self.client.post(detail,{"action":"request_deployment"}).json()["status"],"pending_deployment")
+        self.assertEqual(self.client.post(detail,{"name":"Edit","threshold":2}).status_code,409)
+        self.assertEqual(self.client.delete(detail).status_code,409)
+        self.client.force_login(self.b)
+        self.assertEqual(self.client.post(detail,{"action":"cancel"}).status_code,404)
+        self.client.force_login(self.a)
+        self.assertEqual(self.client.post(detail,{"action":"cancel"}).json()["status"],"cancelled")
+        self.assertEqual(self.client.post(detail,{"action":"reopen"}).json()["status"],"draft")
+        self.assertEqual(self.client.delete(detail).status_code,200)
+        self.assertEqual(set(AutomationAudit.objects.filter(rule_id=rule["id"]).values_list("action",flat=True)),{"created","request_deployment","cancel","reopen","deleted"})

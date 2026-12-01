@@ -165,8 +165,17 @@ class AutomationRule(models.Model):
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     name = models.CharField(max_length=80)
     threshold = models.PositiveIntegerField()
+    status = models.CharField(max_length=24, default="draft")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        constraints = [models.CheckConstraint(condition=Q(threshold__lte=1000000000), name="rp_rule_threshold_max")]
+        constraints = [models.CheckConstraint(condition=Q(threshold__lte=1000000000), name="rp_rule_threshold_max"), models.CheckConstraint(condition=Q(status__in=["draft", "pending_deployment", "cancelled"]), name="rp_rule_valid_status")]
+
+
+class AutomationAudit(models.Model):
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    rule_id = models.UUIDField(db_index=True)
+    action = models.CharField(max_length=24)
+    snapshot = models.JSONField()
+    created_at = models.DateTimeField(auto_now_add=True)
