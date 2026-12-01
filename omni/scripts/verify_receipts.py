@@ -1,4 +1,5 @@
 import json
+import re
 import os
 import sys
 from pathlib import Path
@@ -13,7 +14,15 @@ def verify(root, env):
         matches = [l for l in receipt["logs"] if l["address"].lower() == env[address].lower() and l["topics"] and l["topics"][0].lower() == env[topic].lower()]
         if len(matches) != 1:
             raise ValueError("Expected one matching event: " + name)
-        return matches[0]
+        log = matches[0]
+        if len(log["topics"]) != 3 or any(not re.fullmatch(r"0x[0-9a-fA-F]{64}", t) for t in log["topics"]):
+            raise ValueError("Malformed topics: " + name)
+        size = 128 if name == "destination" else 64
+        if not re.fullmatch(r"0x[0-9a-fA-F]{" + str(size) + "}", log["data"]):
+            raise ValueError("Malformed data: " + name)
+        if name == "origin" and int(log["topics"][1], 16) >= 2**160:
+            raise ValueError("Malformed user address")
+        return log
     origin = event("origin", "ORIGIN_ADDRESS", "SIGNAL_TOPIC", "ORIGIN_TX")
     request = event("reactive", "REACTOR_ADDRESS", "REQUEST_TOPIC", "REACTIVE_TX")
     alert = event("destination", "DESTINATION_ADDRESS", "ALERT_TOPIC", "DESTINATION_TX")

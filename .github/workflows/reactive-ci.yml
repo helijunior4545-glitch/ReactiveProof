@@ -18,8 +18,7 @@ jobs:
         with:
           version: stable
       - run: bash scripts/install-omni-lib.sh
-      - run: bash -n scripts/deploy-smart-alert.sh scripts/preflight.sh scripts/install-omni-lib.sh
-      - run: bash -n scripts/verify-smart-alert.sh
+      - run: for script in scripts/*.sh; do bash -n "$script" || exit 1; done
       - run: python3 -m py_compile scripts/verify_receipts.py
       - run: python3 -m unittest discover -s scripts -p 'test_verify_receipts.py' -v
       - run: forge build

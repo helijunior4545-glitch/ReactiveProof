@@ -41,6 +41,10 @@ class ReceiptTests(unittest.TestCase):
             ("wrong identifier",lambda r:r["reactive"]["logs"][0]["topics"].__setitem__(1,word(99))),
             ("wrong user",lambda r:r["destination"]["logs"][0]["topics"].__setitem__(2,word(99))),
             ("wrong value",lambda r:r["destination"]["logs"][0].update(data=word(101))),
+            ("short topics",lambda r:r["reactive"]["logs"][0]["topics"].pop()),
+            ("trailing data",lambda r:r["origin"]["logs"][0].update(data=word(100)+word(0)[2:])),
+            ("short alert data",lambda r:r["destination"]["logs"][0].update(data=word(100))),
+            ("invalid address padding",lambda r:r["origin"]["logs"][0]["topics"].__setitem__(1,word(2**160))),
             ("missing event",lambda r:r["origin"].update(logs=[])),
             ("duplicate event",lambda r:r["reactive"]["logs"].append(copy.deepcopy(r["reactive"]["logs"][0]))),
         ]

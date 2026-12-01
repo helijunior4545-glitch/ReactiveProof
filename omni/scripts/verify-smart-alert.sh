@@ -4,6 +4,10 @@ set -euo pipefail
 : "${ORIGIN_TX:?}" "${REACTIVE_TX:?}" "${DESTINATION_TX:?}"
 : "${ORIGIN_ADDRESS:?}" "${REACTOR_ADDRESS:?}" "${DESTINATION_ADDRESS:?}"
 : "${EVIDENCE_DIR:?}"
+[[ "$(cast chain-id --rpc-url "$ORIGIN_RPC")" == 84532 ]]
+[[ "$(cast chain-id --rpc-url "$OMNI_RPC")" == 5318007 ]]
+[[ "$(cast chain-id --rpc-url "$DESTINATION_RPC")" == 1301 ]]
+export ORIGIN_ADDRESS REACTOR_ADDRESS DESTINATION_ADDRESS ORIGIN_TX REACTIVE_TX DESTINATION_TX
 mkdir "$EVIDENCE_DIR"
 cast receipt "$ORIGIN_TX" --rpc-url "$ORIGIN_RPC" --json > "$EVIDENCE_DIR/origin.json"
 cast receipt "$REACTIVE_TX" --rpc-url "$OMNI_RPC" --json > "$EVIDENCE_DIR/reactive.json"
