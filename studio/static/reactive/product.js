@@ -231,8 +231,14 @@
   const response=await fetch(form.dataset.url,{method:data?'POST':'GET',body:data||undefined,credentials:'same-origin',cache:'no-store'});
   const payload=await response.json();if(!response.ok)throw Error(payload.error||JSON.stringify(payload.errors||{}));return payload;
  }
+ let refreshVersion=0;
  async function refresh(){
-  const data=await request();drafts.replaceChildren();
+  const current=++refreshVersion;
+  drafts.dataset.state='loading';
+  let data;
+  try{data=await request();}catch(error){if(current===refreshVersion)drafts.dataset.state='error';throw error;}
+  if(current!==refreshVersion)return;
+  drafts.replaceChildren();
   for(const draft of data.drafts){
    const row=document.createElement('div');row.className='wf-draft';
    const open=document.createElement('button');open.type='button';open.className='library-item';open.textContent=draft.plan.name;open.addEventListener('click',()=>{if(!busy)load(draft);});
@@ -240,6 +246,7 @@
    del.addEventListener('click',async()=>{if(busy||!window.confirm('Delete this session draft?'))return;setBusy(true);try{const data=new FormData();data.set('csrfmiddlewaretoken',fields.csrfmiddlewaretoken.value);data.set('action','delete');data.set('id',draft.id);await request(data);if(activeId===draft.id)load(null);await refresh();}catch(e){status.textContent=e.message;}finally{setBusy(false);}});
    row.append(open,del);drafts.append(row);
   }
+  drafts.dataset.state='ready';
  }
  async function run(action){
   if(busy)return;

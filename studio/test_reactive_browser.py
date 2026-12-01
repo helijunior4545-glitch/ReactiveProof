@@ -24,6 +24,17 @@ class WorkbenchBrowserTests(StaticLiveServerTestCase):
         self.errors=[]
         self.page.on("pageerror",lambda error:self.errors.append(str(error)))
 
+    def session_drafts(self,page):
+        # Exercise the browser's actual cookie handling and same-origin fetch,
+        # rather than the separate Playwright APIRequestContext transport.
+        result=page.evaluate("""async () => {
+            const url=document.querySelector('#wf-form').dataset.url;
+            const response=await fetch(url,{credentials:'same-origin',cache:'no-store'});
+            return {status:response.status,body:await response.json()};
+        }""")
+        self.assertEqual(result["status"],200)
+        return result["body"]["drafts"]
+
     def assert_no_errors(self):
         self.assertEqual(self.errors,[])
 
@@ -67,27 +78,24 @@ class WorkbenchBrowserTests(StaticLiveServerTestCase):
         expect(page.locator("#wf-save")).to_be_enabled()
         page.reload()
         expect(page.locator("#wf-drafts .library-item")).to_have_count(1)
-        refreshed=self.context.request.get(self.live_server_url+"/studio/api/workflows/")
-        self.assertEqual(refreshed.status,200)
-        self.assertEqual(len(refreshed.json()["drafts"]),1,"Server lost the saved session draft after reload")
+        self.assertEqual(len(self.session_drafts(page)),1,"Server lost the saved session draft after reload")
         page.locator("#wf-drafts .library-item").click()
         expect(page.locator('#wf-form [name=minimum]')).to_have_value("151")
         other=self.browser.new_context()
         try:
             isolated=other.new_page()
             isolated.goto(self.live_server_url+"/studio/")
-            # Use the independent browser context's cookie jar directly.
-            # A page reload can invalidate an earlier in-flight CDP response body.
-            response=other.request.get(self.live_server_url+"/studio/api/workflows/")
-            self.assertEqual(response.status,200)
-            self.assertEqual(response.json()["drafts"],[])
+            expect(isolated.locator("#wf-drafts[data-state=ready]")).to_be_visible()
+            self.assertEqual(self.session_drafts(isolated),[])
             expect(isolated.locator("#wf-drafts .library-item")).to_have_count(0)
-            self.assertEqual(len(self.context.request.get(self.live_server_url+"/studio/api/workflows/").json()["drafts"]),1)
+            self.assertEqual(len(self.session_drafts(page)),1)
         finally:
             other.close()
         page.once("dialog",lambda dialog:dialog.accept())
         page.locator("#wf-drafts .draft-delete").click()
         expect(page.locator("#wf-drafts .library-item")).to_have_count(0)
+        expect(page.locator("#wf-save")).to_be_enabled()
+        self.assertEqual(self.session_drafts(page),[])
         self.assert_no_errors()
 
     def test_mobile_tabs_and_guest_boundaries(self):
