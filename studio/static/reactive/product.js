@@ -155,3 +155,34 @@
   });
   exp.addEventListener('click',()=>{if(!report)return;const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='reactiveproof-receipt-lookup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
 })();
+
+(() => {
+ const form=document.querySelector('#event-query');if(!form)return;
+ const status=document.querySelector('#event-status'),range=document.querySelector('#event-range'),rows=document.querySelector('#event-results'),older=document.querySelector('#event-older'),exp=document.querySelector('#event-export'),submit=form.querySelector('[type=submit]');
+ let report=null,revision=0;
+ function clear(){report=null;older.disabled=exp.disabled=true;rows.replaceChildren();range.textContent='';}
+ form.addEventListener('input',()=>{revision++;clear();status.textContent='Filters changed';});
+ async function run(){
+  if(submit.disabled)return;const current=++revision;clear();submit.disabled=true;status.textContent='Scanning configured RPC…';
+  try{
+   const response=await fetch(form.dataset.url,{method:'POST',body:new FormData(form),credentials:'same-origin'});
+   const data=await response.json();if(current!==revision)return;
+   if(!response.ok||data.status!=='ok'){status.textContent=data.status==='not_configured'?'RPC not configured':data.message||'Query rejected';return;}
+   report=data;status.textContent=data.count+' matching events';range.textContent='Blocks '+data.from_block+'–'+data.to_block+' · Chain '+data.chain_id;
+   for(const event of data.events){
+    const row=document.createElement('article');row.className='event-result';
+    const title=document.createElement('strong');title.textContent='Block '+event.block+' · log '+event.log_index;
+    const amount=document.createElement('p');amount.textContent='Raw value: '+event.value_raw;
+    const tx=document.createElement('code');tx.textContent=event.transaction;
+    const id=document.createElement('code');id.textContent='Event ID: '+event.event_id;
+    const copy=document.createElement('button');copy.className='button';copy.type='button';copy.textContent='Copy transaction';
+    copy.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(event.transaction);copy.textContent='Copied';}catch{copy.textContent='Select hash to copy';}});
+    row.append(title,amount,tx,id,copy);rows.append(row);
+   }
+   older.disabled=data.next_end_block===null;exp.disabled=false;
+  }catch{if(current===revision)status.textContent='Network lookup unavailable';}finally{submit.disabled=false;}
+ }
+ form.addEventListener('submit',e=>{e.preventDefault();run();});
+ older.addEventListener('click',()=>{if(report&&report.next_end_block!==null){form.elements.end_block.value=report.next_end_block;run();}});
+ exp.addEventListener('click',()=>{if(!report)return;const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='reactiveproof-events.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
+})();

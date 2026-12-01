@@ -110,3 +110,42 @@ class RuleTests(TestCase):
         self.assertEqual(run(dict(form,log_index="4"))["correlation_status"],"mismatch")
         receipts[2]["logs"][0]["topics"][1]="0x"+word(9).hex()
         self.assertFalse(run(form)["correlation_verified"])
+
+    def test_event_monitor_filters_and_rpc_validation(self):
+        from unittest.mock import patch
+        from django.contrib.auth import get_user_model
+        from studio.reactive_correlation import topic, word
+        url=reverse("reactive_query_events")
+        form={"kind":"incoming","contract":"0x"+"1"*40,"wallet":"0x"+"2"*40,"blocks":"100","minimum":"10"}
+        self.assertEqual(self.client.post(url,form).status_code,403)
+        user=get_user_model().objects.create_user(username="event-operator",is_staff=True)
+        self.client.force_login(user)
+        self.assertContains(self.client.get("/studio/events/"),"Discover events")
+        self.assertEqual(self.client.post(url,dict(form,blocks="501")).status_code,400)
+        self.assertEqual(self.client.post(url,dict(form,contract="0x"+"0"*40)).status_code,400)
+        env={"REACTIVE_ORIGIN_RPC":"https://rpc.example"}
+        w="0x"+form["wallet"][2:].zfill(64)
+        log={"address":form["contract"],"topics":[topic("Transfer(address,address,uint256)"),"0x"+word(7).hex(),w],"data":"0x"+word(15).hex(),"blockNumber":"0x64","blockHash":"0x"+"3"*64,"logIndex":"0x1","transactionHash":"0x"+"4"*64}
+        def run(data,logs,chain="0x14a34"):
+            with patch.dict("os.environ",env),patch("studio.reactive_events.rpc",side_effect=[chain,"0xc8",logs]) as mocked:
+                result=self.client.post(url,data)
+                if result.status_code==200:
+                    query=mocked.call_args_list[-1].args[2][0]
+                    self.assertEqual(query["address"],form["contract"])
+                    self.assertEqual(query["topics"][-1],w)
+                return result
+        log["blockNumber"]="0x65"
+        response=run(form,[log])
+        self.assertEqual(response.status_code,200)
+        self.assertEqual(response.json()["count"],1)
+        self.assertEqual(response.json()["next_end_block"],"100")
+        self.assertEqual(run(dict(form,minimum="16"),[log]).json()["count"],0)
+        for malformed in ([dict(log,removed=True)],[dict(log,address="0x"+"9"*40)],[dict(log,blockNumber="0x1")],[log,log],[log]*201):
+            self.assertEqual(run(form,malformed).status_code,502)
+        self.assertEqual(run(form,[log],chain="0x1").status_code,502)
+        self.assertEqual(run(dict(form,end_block="201"),[log]).status_code,502)
+        with patch.dict("os.environ",{"REACTIVE_ORIGIN_RPC":""}):
+            self.assertEqual(self.client.post(url,form).json()["status"],"not_configured")
+        csrf_client=Client(enforce_csrf_checks=True)
+        csrf_client.force_login(user)
+        self.assertEqual(csrf_client.post(url,form).status_code,403)

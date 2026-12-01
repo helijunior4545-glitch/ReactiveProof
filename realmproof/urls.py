@@ -7,10 +7,13 @@ from studio.reactive_rules import rules
 from studio.reactive_templates import templates
 from studio.reactive_transfer import transfer_plan
 from studio.reactive_evidence import inspect_execution
+from studio.reactive_events import query_events
 
 from studio.reactive_accounts import account_rules, account_rule
 
 urlpatterns = [
+    path('studio/events/', TemplateView.as_view(template_name='reactive/events.html'), name='reactive_events'),
+    path('studio/api/events/', query_events, name='reactive_query_events'),
     path('studio/evidence/', TemplateView.as_view(template_name='reactive/evidence.html'), name='reactive_evidence'),
     path('studio/api/inspect-execution/', inspect_execution, name='reactive_inspect_execution'),
     path('studio/wallet-watch/', TemplateView.as_view(template_name='reactive/wallet_watch.html'), name='reactive_wallet_watch'),
