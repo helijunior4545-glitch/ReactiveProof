@@ -32,6 +32,19 @@ class ReceiptTests(unittest.TestCase):
         return verify(self.root,self.env)
     def test_valid(self):
         self.assertEqual(self.run_verify()["value"],"100")
+    def test_erc20_directions(self):
+        self.env.update(AUTOMATION_KIND="erc20_transfer", TRANSFER_DIRECTION="incoming", WATCHED_USER="0x"+"0"*39+"7", THRESHOLD="100")
+        self.receipts["origin"]["logs"][0]["topics"][1:]=[word(8),word(7)]
+        self.assertEqual(self.run_verify()["value"],"100")
+        self.env["TRANSFER_DIRECTION"]="outgoing"
+        with self.assertRaises(ValueError):
+            self.run_verify()
+        self.receipts["origin"]["logs"][0]["topics"][1:]=[word(7),word(8)]
+        self.assertEqual(self.run_verify()["value"],"100")
+        self.env["THRESHOLD"]="101"
+        with self.assertRaises(ValueError):
+            self.run_verify()
+
     def test_reject_mutations(self):
         cases = [
             ("failed status",lambda r:r["origin"].update(status="0x0")),

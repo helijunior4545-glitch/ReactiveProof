@@ -31,11 +31,27 @@ getter() {
   eq "$label" "$actual" "$expected"
 }
 getter owner "$OMNI_RPC" "$REACTOR_ADDRESS" 'owner()(address)' "$SIGNER_ADDRESS"
-getter origin "$OMNI_RPC" "$REACTOR_ADDRESS" 'origin()(address)' "$ORIGIN_ADDRESS"
+case "${AUTOMATION_KIND:-signal}" in
+  signal)
+    getter origin "$OMNI_RPC" "$REACTOR_ADDRESS" 'origin()(address)' "$ORIGIN_ADDRESS"
+    getter watchedUser "$OMNI_RPC" "$REACTOR_ADDRESS" 'watchedUser()(address)' "$WATCHED_USER"
+    getter threshold "$OMNI_RPC" "$REACTOR_ADDRESS" 'threshold()(uint256)' "$THRESHOLD"
+    ;;
+  erc20_transfer)
+    case "${TRANSFER_DIRECTION:-}" in
+      incoming) inbound=true ;;
+      outgoing) inbound=false ;;
+      *) exit 1 ;;
+    esac
+    getter token "$OMNI_RPC" "$REACTOR_ADDRESS" 'token()(address)' "$ORIGIN_ADDRESS"
+    getter wallet "$OMNI_RPC" "$REACTOR_ADDRESS" 'wallet()(address)' "$WATCHED_USER"
+    getter minimum "$OMNI_RPC" "$REACTOR_ADDRESS" 'minimum()(uint256)' "$THRESHOLD"
+    getter incoming "$OMNI_RPC" "$REACTOR_ADDRESS" 'incoming()(bool)' "$inbound"
+    ;;
+  *) exit 1 ;;
+esac
 getter originChain "$OMNI_RPC" "$REACTOR_ADDRESS" 'originChain()(uint256)' 84532
 getter destinationChain "$OMNI_RPC" "$REACTOR_ADDRESS" 'destinationChain()(uint256)' 1301
-getter watchedUser "$OMNI_RPC" "$REACTOR_ADDRESS" 'watchedUser()(address)' "$WATCHED_USER"
-getter threshold "$OMNI_RPC" "$REACTOR_ADDRESS" 'threshold()(uint256)' "$THRESHOLD"
 getter recipient "$OMNI_RPC" "$REACTOR_ADDRESS" 'recipient()(address)' "$DESTINATION_ADDRESS"
 getter system "$OMNI_RPC" "$REACTOR_ADDRESS" 'systemAddress()(address)' 0x8888888888888888888888888888888888888888
 getter reactor "$DESTINATION_RPC" "$DESTINATION_ADDRESS" 'reactor()(address)' "$REACTOR_ADDRESS"

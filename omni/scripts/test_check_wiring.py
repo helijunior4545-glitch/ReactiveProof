@@ -20,8 +20,8 @@ elif a[0]=='code':
     print('0x6000')
 elif a[0]=='call':
     key=a[2].split('(')[0]
-    mapping={'owner':'SIGNER_ADDRESS','origin':'ORIGIN_ADDRESS','watchedUser':'WATCHED_USER','threshold':'THRESHOLD','recipient':'DESTINATION_ADDRESS','reactor':'REACTOR_ADDRESS'}
-    values={'originChain':'84532','destinationChain':'1301','systemAddress':'0x'+'88'*20,'proxy':'0x775c9B990ADe401060B78D0e98684eEf8d2466C1'}
+    mapping={'owner':'SIGNER_ADDRESS','origin':'ORIGIN_ADDRESS','watchedUser':'WATCHED_USER','threshold':'THRESHOLD','recipient':'DESTINATION_ADDRESS','reactor':'REACTOR_ADDRESS','token':'ORIGIN_ADDRESS','wallet':'WATCHED_USER','minimum':'THRESHOLD'}
+    values={'incoming':os.environ.get('MOCK_INCOMING','true'),'originChain':'84532','destinationChain':'1301','systemAddress':'0x'+'88'*20,'proxy':'0x775c9B990ADe401060B78D0e98684eEf8d2466C1'}
     if key==os.environ.get('FAIL_GETTER'):
         sys.exit(7)
     if key==os.environ.get('BAD_GETTER'):
@@ -38,6 +38,9 @@ else:
             def run(**extra):
                 return subprocess.run(['bash',str(SCRIPT)],env=dict(env,**extra),capture_output=True,text=True)
             self.assertEqual(run().returncode,0)
+            self.assertEqual(run(AUTOMATION_KIND='erc20_transfer',TRANSFER_DIRECTION='incoming').returncode,0)
+            self.assertEqual(run(AUTOMATION_KIND='erc20_transfer',TRANSFER_DIRECTION='outgoing',MOCK_INCOMING='false').returncode,0)
+            self.assertNotEqual(run(AUTOMATION_KIND='erc20_transfer',TRANSFER_DIRECTION='outgoing').returncode,0)
             for extra in ({'BAD_GETTER':'recipient'},{'BAD_GETTER':'threshold'},{'FAIL_GETTER':'owner'},{'ORIGIN_RPC':'destination'}):
                 with self.subTest(extra=extra):
                     self.assertNotEqual(run(**extra).returncode,0)

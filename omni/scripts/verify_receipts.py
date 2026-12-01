@@ -5,6 +5,13 @@ import sys
 from pathlib import Path
 
 def verify(root, env):
+    kind = env.get("AUTOMATION_KIND", "signal")
+    if kind not in ("signal", "erc20_transfer"):
+        raise ValueError("Unsupported automation kind")
+    transfer = kind == "erc20_transfer"
+    direction = env.get("TRANSFER_DIRECTION")
+    if transfer and direction not in ("incoming", "outgoing"):
+        raise ValueError("Invalid transfer direction")
     def event(name, address, topic, tx):
         receipt = json.loads((root / (name + ".json")).read_text())
         if receipt["status"] not in (1, "0x1", "0x01"):
@@ -12,6 +19,8 @@ def verify(root, env):
         if receipt["transactionHash"].lower() != env[tx].lower():
             raise ValueError("Transaction mismatch: " + name)
         matches = [l for l in receipt["logs"] if l["address"].lower() == env[address].lower() and l["topics"] and l["topics"][0].lower() == env[topic].lower()]
+        if name == "origin" and env.get("ORIGIN_LOG_INDEX") is not None:
+            matches = [l for l in matches if int(str(l.get("logIndex", "-1")), 0) == int(env["ORIGIN_LOG_INDEX"])]
         if len(matches) != 1:
             raise ValueError("Expected one matching event: " + name)
         log = matches[0]
@@ -28,7 +37,15 @@ def verify(root, env):
     alert = event("destination", "DESTINATION_ADDRESS", "ALERT_TOPIC", "DESTINATION_TX")
     if request["topics"][1].lower() != env["EXPECTED_ID"].lower() or alert["topics"][1].lower() != env["EXPECTED_ID"].lower():
         raise ValueError("Event identifier mismatch")
-    if not origin["topics"][1].lower() == request["topics"][2].lower() == alert["topics"][2].lower():
+    user = origin["topics"][2 if transfer and direction == "incoming" else 1].lower()
+    if transfer:
+        if any(int(t, 16) >= 2**160 for t in origin["topics"][1:]):
+            raise ValueError("Malformed transfer addresses")
+        if user != "0x" + env["WATCHED_USER"][2:].lower().zfill(64):
+            raise ValueError("Watched wallet mismatch")
+        if int(origin["data"],16) < int(env["THRESHOLD"]):
+            raise ValueError("Transfer below configured threshold")
+    if not user == request["topics"][2].lower() == alert["topics"][2].lower():
         raise ValueError("User mismatch")
     values = [int(l["data"][2:66], 16) for l in (origin, request, alert)]
     if len(set(values)) != 1:

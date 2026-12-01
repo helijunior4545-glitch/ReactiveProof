@@ -22,6 +22,21 @@ cd "$(dirname "$0")/.."
 for budget in "$ORIGIN_GAS_RESERVE_WEI" "$OMNI_GAS_RESERVE_WEI" "$DESTINATION_GAS_RESERVE_WEI"; do
   [[ "$budget" =~ ^[1-9][0-9]*$ ]]
 done
+AUTOMATION_KIND=${AUTOMATION_KIND:-signal}
+case "$AUTOMATION_KIND" in
+  signal) ;;
+  erc20_transfer)
+    : "${TOKEN_ADDRESS:?Existing Base Sepolia token required}" "${TRANSFER_DIRECTION:?incoming or outgoing}"
+    [[ "$TOKEN_ADDRESS" =~ ^0x[0-9a-fA-F]{40}$ && "$TOKEN_ADDRESS" != 0x0000000000000000000000000000000000000000 ]]
+    [[ "$TRANSFER_DIRECTION" == incoming || "$TRANSFER_DIRECTION" == outgoing ]]
+    ;;
+  *) echo "Unsupported automation kind" >&2; exit 1 ;;
+esac
+python3 - "$THRESHOLD" <<'PY'
+import sys
+if not 0 <= int(sys.argv[1]) < 2**256 or str(int(sys.argv[1])) != sys.argv[1]:
+    raise SystemExit("Use a canonical uint256 threshold")
+PY
 bash scripts/install-omni-lib.sh
 bash scripts/preflight.sh
 check_budget() {
@@ -37,6 +52,10 @@ PY
 check_budget origin "$ORIGIN_RPC" 0 "$ORIGIN_GAS_RESERVE_WEI"
 check_budget omni "$OMNI_RPC" "$REACTOR_FUND_WEI" "$OMNI_GAS_RESERVE_WEI"
 check_budget destination "$DESTINATION_RPC" "$DESTINATION_FUND_WEI" "$DESTINATION_GAS_RESERVE_WEI"
+if [[ "$AUTOMATION_KIND" == erc20_transfer ]]; then
+  code=$(cast code "$TOKEN_ADDRESS" --rpc-url "$ORIGIN_RPC")
+  [[ "$code" =~ ^0x[0-9a-fA-F]+$ && "$code" != 0x0 ]]
+fi
 mkdir "$DEPLOYMENT_DIR"
 trap 'echo "Deployment stopped; inspect saved receipts and chain state before retrying." >&2' ERR
 deploy() {
@@ -52,8 +71,15 @@ deploy() {
   [[ "$(cast code "$address" --rpc-url "$rpc")" != 0x ]]
   printf '%s\n' "$address"
 }
-origin=$(deploy "$ORIGIN_RPC" origin src/Origin.sol:Origin 0)
-reactor=$(deploy "$OMNI_RPC" reactor src/Reactor.sol:Reactor "$REACTOR_FUND_WEI" "$ORIGIN_CHAIN_ID" "$origin" "$DESTINATION_CHAIN_ID" "$WATCHED_USER" "$THRESHOLD")
+if [[ "$AUTOMATION_KIND" == erc20_transfer ]]; then
+  origin="$TOKEN_ADDRESS"
+  inbound=false
+  if [[ "$TRANSFER_DIRECTION" == incoming ]]; then inbound=true; fi
+  reactor=$(deploy "$OMNI_RPC" reactor src/TransferReactor.sol:TransferReactor "$REACTOR_FUND_WEI" "$ORIGIN_CHAIN_ID" "$origin" "$DESTINATION_CHAIN_ID" "$WATCHED_USER" "$THRESHOLD" "$inbound")
+else
+  origin=$(deploy "$ORIGIN_RPC" origin src/Origin.sol:Origin 0)
+  reactor=$(deploy "$OMNI_RPC" reactor src/Reactor.sol:Reactor "$REACTOR_FUND_WEI" "$ORIGIN_CHAIN_ID" "$origin" "$DESTINATION_CHAIN_ID" "$WATCHED_USER" "$THRESHOLD")
+fi
 destination=$(deploy "$DESTINATION_RPC" destination src/Destination.sol:Destination "$DESTINATION_FUND_WEI" "$DESTINATION_PROXY" "$reactor")
 cast send "$reactor" 'activate(address)' "$destination" --rpc-url "$OMNI_RPC" --account "$KEYSTORE_ACCOUNT" --from "$SIGNER_ADDRESS" --json | tee "$DEPLOYMENT_DIR/activation.json"
 python3 - "$DEPLOYMENT_DIR/activation.json" "$SIGNER_ADDRESS" "$reactor" <<'PY'
@@ -66,6 +92,8 @@ PY
 printf 'ORIGIN_ADDRESS=%s\nREACTOR_ADDRESS=%s\nDESTINATION_ADDRESS=%s\n' "$origin" "$reactor" "$destination" > "$DEPLOYMENT_DIR/addresses.env"
 printf 'Origin: %s\nReactor: %s\nDestination: %s\n' "$origin" "$reactor" "$destination"
 export ORIGIN_ADDRESS="$origin" REACTOR_ADDRESS="$reactor" DESTINATION_ADDRESS="$destination"
-export ORIGIN_RPC OMNI_RPC DESTINATION_RPC WATCHED_USER THRESHOLD SIGNER_ADDRESS
+export ORIGIN_RPC OMNI_RPC DESTINATION_RPC WATCHED_USER THRESHOLD SIGNER_ADDRESS AUTOMATION_KIND
+export TRANSFER_DIRECTION="${TRANSFER_DIRECTION:-}"
+printf 'AUTOMATION_KIND=%s\nTRANSFER_DIRECTION=%s\nWATCHED_USER=%s\nTHRESHOLD=%s\n' "$AUTOMATION_KIND" "$TRANSFER_DIRECTION" "$WATCHED_USER" "$THRESHOLD" >> "$DEPLOYMENT_DIR/addresses.env"
 bash scripts/check-wiring.sh
 echo "Deployment wiring checked; independently confirm the subscription before publishing signals."
