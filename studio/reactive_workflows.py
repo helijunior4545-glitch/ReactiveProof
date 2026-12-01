@@ -3,6 +3,7 @@ import uuid
 from django import forms
 from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_protect
+from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 
 SESSION_KEY="reactive_visual_workflows_v1"
@@ -81,6 +82,7 @@ def make_plan(data):
             "deployment":{"status":"not_deployed","environment":env,"requires_funded_signer":True},
             "live":False}
 
+@never_cache
 @csrf_protect
 @require_http_methods(["GET","POST"])
 def workflow_plans(request):

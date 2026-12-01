@@ -343,3 +343,10 @@ class RuleTests(TestCase):
                 corrupted["execution"]["receipts"]["destination"]["logs"][0]["topics"][1]="0x"+word(99).hex()
                 file.write_text(json.dumps(corrupted))
                 self.assertEqual(Client().get(reverse("reactive_public_evidence")).json()["status"],"unavailable")
+
+    def test_workflow_session_response_is_not_cacheable(self):
+        url=reverse("reactive_workflow_plans")
+        for response in (self.client.get(url), self.client.post(url,{"name":"Fresh draft","kind":"signal","wallet":"0x"+"1"*40,"minimum":"1","sample":"2","action":"save"}),self.client.get(url)):
+            self.assertIn("no-store",response.headers["Cache-Control"])
+            self.assertIn("private",response.headers["Cache-Control"])
+        self.assertEqual(len(self.client.get(url).json()["drafts"]),1)

@@ -3,3 +3,6 @@ The ReactiveProof CI adds a separate Chromium/Playwright job with real Django HT
 
 ## V5.9.2.1 — Runner compatibility
 Run 46740264418 passed Django and Solidity but failed before any browser test: Playwright did not support the ubuntu-latest runner (Ubuntu 26.04). Pin only the browser job to Ubuntu 24.04. All tests remain mandatory; successful browser execution still needs confirmation.
+
+## V5.9.2.2 — Browser lifecycle and session freshness
+Run 46741301637 installed Chromium and reached all three test methods. Class-scoped synchronous Playwright left an asyncio loop active during Django ORM setup/flush, causing SynchronousOnlyOperation. Use a separate Playwright lifecycle per test, with ORM setup before starting and LIFO cleanup before Django post-teardown. The guest test also failed after reload; prevent caching of workflow session responses and wait for save/refresh completion, then verify the actual GET response as well as the DOM. The cache change addresses a possible cause, not a proven diagnosis of lost drafts. No async-safety bypass or skipped test. Revalidate the entire CI.

@@ -8,15 +8,15 @@ from playwright.sync_api import sync_playwright, expect
 from studio.reactive_correlation import topic, word, keccak
 
 class WorkbenchBrowserTests(StaticLiveServerTestCase):
-    @classmethod
-    def setUpClass(cls):
-        super().setUpClass()
-        cls.playwright=sync_playwright().start()
-        cls.addClassCleanup(cls.playwright.stop)
-        cls.browser=cls.playwright.chromium.launch(headless=True)
-        cls.addClassCleanup(cls.browser.close)
-
     def setUp(self):
+        # ORM setup must happen before Playwright starts its synchronous API loop.
+        if self._testMethodName=="test_operator_event_to_trace_with_mocked_rpc":
+            self.operator=get_user_model().objects.create_user(
+                username="browser-operator",password="browser-local-test-password",is_staff=True)
+        self.playwright=sync_playwright().start()
+        self.addCleanup(self.playwright.stop)
+        self.browser=self.playwright.chromium.launch(headless=True)
+        self.addCleanup(self.browser.close)
         self.context=self.browser.new_context(viewport={"width":1280,"height":900},accept_downloads=True)
         self.addCleanup(self.context.close)
         self.page=self.context.new_page()
@@ -59,9 +59,16 @@ class WorkbenchBrowserTests(StaticLiveServerTestCase):
         self.assertFalse(plan["live"])
         self.assertEqual(plan["preview"]["transactions"],[])
         self.assertEqual(plan["deployment"]["environment"]["THRESHOLD"],"151")
-        page.locator("#wf-save").click()
+        with page.expect_response(lambda r:r.url.endswith("/studio/api/workflows/") and r.request.method=="POST") as saved:
+            page.locator("#wf-save").click()
+        self.assertEqual(saved.value.status,201)
+        expect(page.locator("#wf-status")).to_have_text("Draft saved · Condition not matched")
         expect(page.locator("#wf-drafts .library-item")).to_have_count(1)
-        page.reload()
+        expect(page.locator("#wf-save")).to_be_enabled()
+        with page.expect_response(lambda r:r.url.endswith("/studio/api/workflows/") and r.request.method=="GET") as refreshed:
+            page.reload()
+        self.assertEqual(refreshed.value.status,200)
+        self.assertEqual(len(refreshed.value.json()["drafts"]),1,"Server lost the saved session draft after reload")
         expect(page.locator("#wf-drafts .library-item")).to_have_count(1)
         page.locator("#wf-drafts .library-item").click()
         expect(page.locator('#wf-form [name=minimum]')).to_have_value("151")
@@ -98,7 +105,7 @@ class WorkbenchBrowserTests(StaticLiveServerTestCase):
         self.assert_no_errors()
 
     def test_operator_event_to_trace_with_mocked_rpc(self):
-        user=get_user_model().objects.create_user(username="browser-operator",password="browser-local-test-password",is_staff=True)
+        user=self.operator
         page=self.page
         page.goto(self.live_server_url+"/studio/login/?next=/studio/")
         page.locator('[name=username]').fill(user.username)

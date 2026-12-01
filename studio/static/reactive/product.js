@@ -228,7 +228,7 @@
  }
  function setBusy(value){busy=value;save.disabled=submit.disabled=value;}
  async function request(data){
-  const response=await fetch(form.dataset.url,{method:data?'POST':'GET',body:data||undefined,credentials:'same-origin'});
+  const response=await fetch(form.dataset.url,{method:data?'POST':'GET',body:data||undefined,credentials:'same-origin',cache:'no-store'});
   const payload=await response.json();if(!response.ok)throw Error(payload.error||JSON.stringify(payload.errors||{}));return payload;
  }
  async function refresh(){
