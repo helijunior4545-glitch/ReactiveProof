@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-set -euo pipefail
+set -Eeuo pipefail
+shopt -s inherit_errexit
 cd "$(dirname "$0")/.."
 : "${SIGNER_ADDRESS:?Public signer address required}"
 : "${KEYSTORE_ACCOUNT:?Encrypted Foundry keystore account required}"
@@ -64,4 +65,7 @@ PY
 [[ "$(cast call "$reactor" 'recipient()(address)' --rpc-url "$OMNI_RPC" | tr '[:upper:]' '[:lower:]')" == "$(echo "$destination" | tr '[:upper:]' '[:lower:]')" ]]
 printf 'ORIGIN_ADDRESS=%s\nREACTOR_ADDRESS=%s\nDESTINATION_ADDRESS=%s\n' "$origin" "$reactor" "$destination" > "$DEPLOYMENT_DIR/addresses.env"
 printf 'Origin: %s\nReactor: %s\nDestination: %s\n' "$origin" "$reactor" "$destination"
-echo "Deployment submitted; independently verify receipts and subscription before publishing signals."
+export ORIGIN_ADDRESS="$origin" REACTOR_ADDRESS="$reactor" DESTINATION_ADDRESS="$destination"
+export ORIGIN_RPC OMNI_RPC DESTINATION_RPC WATCHED_USER THRESHOLD SIGNER_ADDRESS
+bash scripts/check-wiring.sh
+echo "Deployment wiring checked; independently confirm the subscription before publishing signals."

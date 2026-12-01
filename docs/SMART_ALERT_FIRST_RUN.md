@@ -13,3 +13,9 @@ The deployment script has not been executed against live networks. Foundry CLI o
 ## V5.1-pre safety gates
 
 Before deployment, set ORIGIN_GAS_RESERVE_WEI, OMNI_GAS_RESERVE_WEI and DESTINATION_GAS_RESERVE_WEI to positive integer budgets derived from current estimates. The script checks balances against specified reserves plus contract operating funds; it does not guarantee actual gas costs. It now checks each creation receipt and records the three addresses after successful activation. Never retry an interrupted deployment blindly. Confirm signer ownership locally before running. No live wallet or funded deployment has been verified.
+
+## V5.1.1 — wiring checks and operator handoff
+
+The deployment shell now inherits errexit inside command substitutions to stop on failed creation or receipt checks. check-wiring.sh compares deployed getters and chain IDs through read-only RPC calls. Run it separately with the exported configuration and addresses.env after deployment. Mocked RPC regression tests exercise valid wiring and mismatches; they do not establish live network connectivity.
+
+For funding, use dedicated testnet accounts only: Base Sepolia ETH (https://www.alchemy.com/faucets/base-sepolia), Unichain Sepolia ETH (https://developers.uniswap.org/docs/unichain/tools/faucets), and Lasna REACT (https://dev.reactive.network/debugging#testnet-react-not-received). Check current faucet requirements and budgets. Do not commit keys, keystore passwords, or private RPC credentials. No live deployment is claimed.
