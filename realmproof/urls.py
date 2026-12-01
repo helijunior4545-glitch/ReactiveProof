@@ -5,10 +5,13 @@ from django.views.generic import TemplateView, RedirectView
 from studio.views import health
 from studio.reactive_rules import rules
 from studio.reactive_templates import templates
+from studio.reactive_transfer import transfer_plan
 
 from studio.reactive_accounts import account_rules, account_rule
 
 urlpatterns = [
+    path('studio/wallet-watch/', TemplateView.as_view(template_name='reactive/wallet_watch.html'), name='reactive_wallet_watch'),
+    path('studio/api/transfer-plan/', transfer_plan, name='reactive_transfer_plan'),
     path('studio/login/', LoginView.as_view(template_name='reactive/login.html', next_page='/studio/'), name='reactive_login'),
     path('studio/logout/', LogoutView.as_view(next_page='/studio/'), name='reactive_logout'),
     path('studio/api/templates/', templates, name='reactive_templates'),

@@ -106,3 +106,20 @@
   save.addEventListener('click',()=>{if(builder.reportValidity()) perform(()=>request(root.dataset.url,'POST',new FormData(builder)));});
   refresh().catch(error=>{status.textContent=error.message;});
 })();
+
+(() => {
+  const form=document.querySelector('#transfer-plan'); if(!form)return;
+  const result=document.querySelector('#transfer-result'), output=document.querySelector('#transfer-json'), exp=document.querySelector('#transfer-export');
+  let report=null, revision=0;
+  form.addEventListener('input',()=>{revision++;report=null;exp.disabled=true;output.textContent='';result.textContent='Configuration changed';});
+  form.addEventListener('submit',async event=>{
+    event.preventDefault(); const current=++revision; report=null;exp.disabled=true;output.textContent='';result.textContent='Validating…';
+    try {
+      const response=await fetch(form.dataset.url,{method:'POST',body:new FormData(form),credentials:'same-origin'});
+      const data=await response.json();if(current!==revision)return;
+      if(!response.ok){result.textContent='Invalid configuration';output.textContent=JSON.stringify(data.errors||{},null,2);return;}
+      report=data;result.textContent=data.matched?'Condition matched — simulated alert':'Condition not matched';output.textContent=JSON.stringify(data,null,2);exp.disabled=false;
+    } catch {if(current===revision)result.textContent='Validation service unavailable';}
+  });
+  exp.addEventListener('click',()=>{if(!report)return;const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='reactiveproof-transfer-plan.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
+})();
