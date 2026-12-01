@@ -112,7 +112,13 @@ class WorkbenchBrowserTests(StaticLiveServerTestCase):
         page.go_back()
         expect(page.locator('[data-wb-panel="manage"]')).to_be_visible()
         page.locator('.wb-tabs [data-wb-link="evidence"]').click()
-        expect(page.get_by_text("No real execution evidence published yet.")).to_be_visible()
+        from tempfile import TemporaryDirectory
+        with TemporaryDirectory() as directory:
+            manifest=Path(directory)/"public_execution.json"
+            manifest.write_text('{"schema":"reactiveproof.public-execution.v1","execution":null}')
+            with patch("studio.reactive_public_evidence.MANIFEST",manifest):
+                page.reload()
+                expect(page.get_by_text("No real execution evidence published yet.")).to_be_visible()
         expect(page.locator("#trace-discovery")).to_have_count(0)
         self.assertEqual(page.request.post(self.live_server_url+"/studio/api/discover-trace/",data={}).status,403)
         self.assert_no_errors()

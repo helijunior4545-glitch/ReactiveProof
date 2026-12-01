@@ -41,7 +41,14 @@ class ReactiveUITests(SimpleTestCase):
         self.assertContains(response,"Templates create editable drafts only")
 
     def test_public_evidence_empty_by_default(self):
-        self.assertContains(self.client.get("/studio/"),"No real execution evidence published yet.")
-        result=self.client.get("/studio/api/public-evidence/").json()
-        self.assertEqual(result["status"],"not_published")
-        self.assertIsNone(result["execution"])
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+        with TemporaryDirectory() as directory:
+            manifest=Path(directory)/"public_execution.json"
+            manifest.write_text('{"schema":"reactiveproof.public-execution.v1","execution":null}')
+            with patch("studio.reactive_public_evidence.MANIFEST",manifest):
+                self.assertContains(self.client.get("/studio/"),"No real execution evidence published yet.")
+                result=self.client.get("/studio/api/public-evidence/").json()
+                self.assertEqual(result["status"],"not_published")
+                self.assertIsNone(result["execution"])

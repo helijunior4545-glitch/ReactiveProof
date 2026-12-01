@@ -394,3 +394,38 @@ class RuleTests(TestCase):
             addresses.write_text(addresses.read_text()+"ORIGIN_RPC=$(bad)\n")
             with self.assertRaises(ValueError):
                 load_deployment(addresses)
+
+    def test_workbench_export_import_contract(self):
+        import json
+        import subprocess
+        import sys
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        script=Path(__file__).resolve().parents[1]/"omni"/"scripts"/"import_workflow.py"
+        with TemporaryDirectory() as directory:
+            file=Path(directory)/"plan.json"
+            for kind in ("signal","incoming","outgoing"):
+                for minimum in ("0",str(2**256-1)):
+                    with self.subTest(kind=kind,minimum=minimum):
+                        wallet="0x"+"A"*40
+                        token="" if kind=="signal" else "0x"+"B"*40
+                        response=self.client.post(reverse("reactive_workflow_plans"),{"action":"preview","name":"Interoperability","kind":kind,"wallet":wallet,"token":token,"minimum":minimum,"sample":minimum})
+                        self.assertEqual(response.status_code,200)
+                        plan=response.json()
+                        expected=plan["deployment"]["environment"].copy()
+                        self.assertFalse(plan["live"])
+                        self.assertEqual(plan["preview"]["transactions"],[])
+                        self.assertEqual(expected["THRESHOLD"],minimum)
+                        self.assertEqual(expected["WATCHED_USER"],wallet.lower())
+                        # The importer must reconstruct public inputs rather than trust embedded commands.
+                        plan["deployment"]["environment"].update(ORIGIN_RPC="https://untrusted.invalid",CONFIRM_TESTNET_DEPLOY="YES",KEYSTORE_ACCOUNT="untrusted")
+                        file.write_text(json.dumps(plan))
+                        result=subprocess.run([sys.executable,str(script),str(file)],capture_output=True,text=True,timeout=10)
+                        self.assertEqual(result.returncode,0,result.stderr)
+                        data,rest=json.JSONDecoder().raw_decode(result.stdout)
+                        self.assertEqual(data,expected)
+                        self.assertIn("Validation only; no transaction sent.",rest)
+                        plan["nodes"][0]["chain_id"]=1
+                        file.write_text(json.dumps(plan))
+                        result=subprocess.run([sys.executable,str(script),str(file)],capture_output=True,text=True,timeout=10)
+                        self.assertNotEqual(result.returncode,0)
