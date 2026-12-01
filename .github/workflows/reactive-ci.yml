@@ -19,6 +19,8 @@ jobs:
           version: stable
       - run: bash scripts/install-omni-lib.sh
       - run: bash -n scripts/deploy-smart-alert.sh scripts/preflight.sh scripts/install-omni-lib.sh
+      - run: bash -n scripts/verify-smart-alert.sh
+      - run: python3 -m py_compile scripts/verify_receipts.py
       - run: forge build
       - run: forge test -vv
   django:

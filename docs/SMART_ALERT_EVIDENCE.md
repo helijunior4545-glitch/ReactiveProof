@@ -1,0 +1,3 @@
+# V2.3.1 — Receipt correlation
+Export trusted RPC URLs, the three deployed contract addresses (ORIGIN_ADDRESS, REACTOR_ADDRESS, DESTINATION_ADDRESS), transaction hashes (ORIGIN_TX, REACTIVE_TX, DESTINATION_TX), and a new EVIDENCE_DIR. Run bash omni/scripts/verify-smart-alert.sh.
+The verifier checks successful receipts, transaction identity, emitting contract, event signatures, derived origin identifier, user and value. It fails closed on mismatches. It does not independently establish RPC trust, finality, deployed bytecode or callback caller identity. Those remain manual verification gates. No live evidence has been generated.

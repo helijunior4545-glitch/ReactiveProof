@@ -1,0 +1,33 @@
+import json
+import os
+import sys
+from pathlib import Path
+
+def verify(root, env):
+    def event(name, address, topic, tx):
+        receipt = json.loads((root / (name + ".json")).read_text())
+        if receipt["status"] not in (1, "0x1", "0x01"):
+            raise ValueError("Failed transaction: " + name)
+        if receipt["transactionHash"].lower() != env[tx].lower():
+            raise ValueError("Transaction mismatch: " + name)
+        matches = [l for l in receipt["logs"] if l["address"].lower() == env[address].lower() and l["topics"] and l["topics"][0].lower() == env[topic].lower()]
+        if len(matches) != 1:
+            raise ValueError("Expected one matching event: " + name)
+        return matches[0]
+    origin = event("origin", "ORIGIN_ADDRESS", "SIGNAL_TOPIC", "ORIGIN_TX")
+    request = event("reactive", "REACTOR_ADDRESS", "REQUEST_TOPIC", "REACTIVE_TX")
+    alert = event("destination", "DESTINATION_ADDRESS", "ALERT_TOPIC", "DESTINATION_TX")
+    if request["topics"][1].lower() != env["EXPECTED_ID"].lower() or alert["topics"][1].lower() != env["EXPECTED_ID"].lower():
+        raise ValueError("Event identifier mismatch")
+    if not origin["topics"][1].lower() == request["topics"][2].lower() == alert["topics"][2].lower():
+        raise ValueError("User mismatch")
+    values = [int(l["data"][2:66], 16) for l in (origin, request, alert)]
+    if len(set(values)) != 1:
+        raise ValueError("Signal value mismatch")
+    return {"status": "correlated_receipts", "id": env["EXPECTED_ID"], "value": str(values[0]), "transactions": {k: env[k] for k in ("ORIGIN_TX", "REACTIVE_TX", "DESTINATION_TX")}, "limitation": "Receipt correlation only; verify trusted RPCs, deployed bytecode and callback caller separately."}
+
+if __name__ == "__main__":
+    root = Path(sys.argv[1])
+    result = verify(root, os.environ)
+    (root / "correlation.json").write_text(json.dumps(result, indent=2))
+    print(json.dumps(result, indent=2))
