@@ -77,7 +77,7 @@ def make_plan(data):
             "edges":[["trigger","condition"],["condition","action"]],
             "preview":{"mode":"simulation","matched":matched,"expected_action":"record_alert" if matched else "none",
                        "assumption":"A matching, correctly encoded origin event is assumed.","transactions":[],
-                       "boundary_cases":boundary_cases(int(data["minimum"]))}},
+                       "boundary_cases":boundary_cases(int(data["minimum"]))},
             "deployment":{"status":"not_deployed","environment":env,"requires_funded_signer":True},
             "live":False}
 
