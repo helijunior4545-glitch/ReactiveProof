@@ -1,0 +1,139 @@
+"""Chromium acceptance tests; actual Django HTTP/CSRF, mocked external RPC only."""
+import json
+from pathlib import Path
+from unittest.mock import patch
+from django.contrib.auth import get_user_model
+from django.contrib.staticfiles.testing import StaticLiveServerTestCase
+from playwright.sync_api import sync_playwright, expect
+from studio.reactive_correlation import topic, word, keccak
+
+class WorkbenchBrowserTests(StaticLiveServerTestCase):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.playwright=sync_playwright().start()
+        cls.addClassCleanup(cls.playwright.stop)
+        cls.browser=cls.playwright.chromium.launch(headless=True)
+        cls.addClassCleanup(cls.browser.close)
+
+    def setUp(self):
+        self.context=self.browser.new_context(viewport={"width":1280,"height":900},accept_downloads=True)
+        self.addCleanup(self.context.close)
+        self.page=self.context.new_page()
+        self.page.set_default_timeout(10000)
+        self.errors=[]
+        self.page.on("pageerror",lambda error:self.errors.append(str(error)))
+
+    def assert_no_errors(self):
+        self.assertEqual(self.errors,[])
+
+    def open_workbench(self):
+        self.page.goto(self.live_server_url+"/")
+        self.page.locator(".hero .primary").click()
+        expect(self.page).to_have_url(self.live_server_url+"/studio/")
+        expect(self.page.locator("#wf-form")).to_be_visible()
+
+    def preview(self,matched=True):
+        self.page.locator("#wf-form button[type=submit]").click()
+        expect(self.page.locator("#wf-status")).to_have_text("Condition matched" if matched else "Condition not matched")
+        expect(self.page.locator("#wf-boundaries")).to_be_visible()
+
+    def test_guest_preview_export_and_drafts(self):
+        self.open_workbench()
+        page=self.page
+        page.locator('[data-template-id="deposit"]').click()
+        expect(page.locator('#wf-form [name=kind]')).to_have_value("incoming")
+        expect(page.locator('#wf-form [name=wallet]')).to_have_value("")
+        page.locator("#wf-example").click()
+        self.preview()
+        expect(page.locator(".boundary-card")).to_have_count(3)
+        expect(page.locator(".boundary-card").nth(0)).to_contain_text("Would not trigger")
+        expect(page.locator(".boundary-card").nth(1)).to_contain_text("Would trigger")
+        page.locator('#wf-form [data-node="condition"]').click()
+        page.locator('#wf-form [name=minimum]').fill("151")
+        expect(page.locator("#wf-export")).to_be_disabled()
+        self.preview(False)
+        with page.expect_download() as download:
+            page.locator("#wf-export").click()
+        plan=json.loads(Path(download.value.path()).read_text())
+        self.assertFalse(plan["live"])
+        self.assertEqual(plan["preview"]["transactions"],[])
+        self.assertEqual(plan["deployment"]["environment"]["THRESHOLD"],"151")
+        page.locator("#wf-save").click()
+        expect(page.locator("#wf-drafts .library-item")).to_have_count(1)
+        page.reload()
+        expect(page.locator("#wf-drafts .library-item")).to_have_count(1)
+        page.locator("#wf-drafts .library-item").click()
+        expect(page.locator('#wf-form [name=minimum]')).to_have_value("151")
+        other=self.browser.new_context()
+        try:
+            isolated=other.new_page()
+            isolated.goto(self.live_server_url+"/studio/")
+            with isolated.expect_response(lambda r:r.url.endswith("/studio/api/workflows/") and r.request.method=="GET") as response:
+                isolated.reload()
+            self.assertEqual(response.value.json()["drafts"],[])
+        finally:
+            other.close()
+        page.once("dialog",lambda dialog:dialog.accept())
+        page.locator("#wf-drafts .draft-delete").click()
+        expect(page.locator("#wf-drafts .library-item")).to_have_count(0)
+        self.assert_no_errors()
+
+    def test_mobile_tabs_and_guest_boundaries(self):
+        self.page.set_viewport_size({"width":390,"height":844})
+        self.open_workbench()
+        page=self.page
+        for key,fragment in (("events","events"),("evidence","verify"),("manage","manage"),("build","build")):
+            page.locator('.wb-tabs [data-wb-link="'+key+'"]').click()
+            expect(page).to_have_url(self.live_server_url+"/studio/#"+fragment)
+            expect(page.locator('[data-wb-panel="'+key+'"]')).to_be_visible()
+            expect(page.locator('[data-wb-panel]:not([hidden])')).to_have_count(1)
+            self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"),392)
+        page.go_back()
+        expect(page.locator('[data-wb-panel="manage"]')).to_be_visible()
+        page.locator('.wb-tabs [data-wb-link="evidence"]').click()
+        expect(page.get_by_text("No real execution evidence published yet.")).to_be_visible()
+        expect(page.locator("#trace-discovery")).to_have_count(0)
+        self.assertEqual(page.request.post(self.live_server_url+"/studio/api/discover-trace/",data={}).status,403)
+        self.assert_no_errors()
+
+    def test_operator_event_to_trace_with_mocked_rpc(self):
+        user=get_user_model().objects.create_user(username="browser-operator",password="browser-local-test-password",is_staff=True)
+        page=self.page
+        page.goto(self.live_server_url+"/studio/login/?next=/studio/")
+        page.locator('[name=username]').fill(user.username)
+        page.locator('[name=password]').fill("browser-local-test-password")
+        page.locator('form button[type=submit], form button:not([type])').click()
+        expect(page).to_have_url(self.live_server_url+"/studio/")
+        wallet="0x"+"4"*40
+        origin="0x"+"1"*40
+        reactor="0x"+"2"*40
+        dest="0x"+"3"*40
+        tx="0x"+"1"*64
+        event_id="0x"+keccak(word(84532)+word(int(origin,16))+bytes.fromhex(tx[2:])+word(3)).hex()
+        padded="0x"+wallet[2:].zfill(64)
+        log={"address":origin,"topics":[topic("Signal(address,uint256,uint256)"),padded,"0x"+word(1).hex()],
+             "data":"0x"+word(100).hex(),"logIndex":"0x3","blockNumber":"0x10","blockHash":"0x"+"9"*64,"transactionHash":tx}
+        receipt={"status":"0x1","transactionHash":tx,"blockNumber":"0x10","logs":[log]}
+        env={"REACTIVE_ORIGIN_RPC":"https://rpc.example","REACTIVE_OMNI_RPC":"https://rpc.example","REACTIVE_DESTINATION_RPC":"https://rpc.example"}
+        with patch.dict("os.environ",env),patch("studio.reactive_events.rpc",side_effect=[hex(84532),"0x10",[log]]):
+            page.locator('.wb-tabs [data-wb-link="events"]').click()
+            form=page.locator("#event-query")
+            form.locator('[name=contract]').fill(origin)
+            form.locator('[name=wallet]').fill(wallet)
+            form.locator('button[type=submit]').click()
+            expect(page.locator("#event-status")).to_have_text("1 matching events")
+            page.get_by_role("button",name="Trace this event").click()
+        expect(page.locator("#trace-discovery")).to_be_visible()
+        trace=page.locator("#trace-discovery")
+        expect(trace.locator('[name=origin]')).to_have_value(tx)
+        expect(trace.locator('[name=log_index]')).to_have_value("3")
+        trace.locator('[name=reaction_contract]').fill(reactor)
+        trace.locator('[name=destination_contract]').fill(dest)
+        with patch.dict("os.environ",env),patch("studio.reactive_evidence.rpc",side_effect=[hex(84532),receipt]),patch("studio.reactive_events.rpc",side_effect=[hex(5318007),"0x10",[],hex(1301),"0x10",[]]):
+            trace.locator('button[type=submit]').click()
+            expect(page.locator("#trace-discovery-status")).to_have_text("Trace incomplete")
+        expect(page.locator("#trace-discovery-results")).to_contain_text(event_id)
+        expect(page.locator('#trace-discovery-results [data-status=not_found_in_window]')).to_have_count(2)
+        expect(page.locator("#trace-discovery-export")).to_be_enabled()
+        self.assert_no_errors()

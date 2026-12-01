@@ -298,8 +298,8 @@
   for(const p of panels)p.hidden=p.dataset.wbPanel!==key;
   for(const l of links){if(l.dataset.wbLink===key)l.setAttribute('aria-current','page');else l.removeAttribute('aria-current');}
  }
- root.addEventListener('click',e=>{const a=e.target.closest('[data-wb-link]');if(!a)return;const key=a.dataset.wbLink;if(!hashes[key])return;e.preventDefault();history.replaceState(null,'','#'+hashes[key]);show();});
- window.addEventListener('hashchange',show);show();
+ root.addEventListener('click',e=>{const a=e.target.closest('[data-wb-link]');if(!a)return;const key=a.dataset.wbLink;if(!hashes[key])return;e.preventDefault();if(location.hash!=='#'+hashes[key])history.pushState(null,'','#'+hashes[key]);show();});
+ window.addEventListener('hashchange',show);window.addEventListener('popstate',show);show();
 })();
 
 (() => {
