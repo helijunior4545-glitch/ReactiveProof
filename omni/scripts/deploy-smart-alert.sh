@@ -16,7 +16,7 @@ cd "$(dirname "$0")/.."
 : "${ORIGIN_GAS_RESERVE_WEI:?Set origin deployment and signal gas budget}"
 : "${OMNI_GAS_RESERVE_WEI:?Set Omni deployment and activation gas budget}"
 : "${DESTINATION_GAS_RESERVE_WEI:?Set destination deployment gas budget}"
-[[ "$SIGNER_ADDRESS" =~ ^0x[0-9a-fA-F]{40}$ && "$WATCHED_USER" =~ ^0x[0-9a-fA-F]{40}$ ]]
+[[ "$SIGNER_ADDRESS" =~ ^0x[0-9a-fA-F]{40}$ && "$WATCHED_USER" =~ ^0x[0-9a-fA-F]{40}$ && "$SIGNER_ADDRESS" != 0x0000000000000000000000000000000000000000 && "$WATCHED_USER" != 0x0000000000000000000000000000000000000000 ]]
 [[ "${OMNI_SYSTEM,,}" == 0x8888888888888888888888888888888888888888 && "${DESTINATION_PROXY,,}" == 0x775c9b990ade401060b78d0e98684eef8d2466c1 ]]
 [[ "$DEPLOYMENT_DIR" == /* && ! -e "$DEPLOYMENT_DIR" ]]
 for budget in "$ORIGIN_GAS_RESERVE_WEI" "$OMNI_GAS_RESERVE_WEI" "$DESTINATION_GAS_RESERVE_WEI"; do

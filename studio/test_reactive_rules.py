@@ -273,3 +273,29 @@ class RuleTests(TestCase):
         with patch("studio.reactive_events.rpc",side_effect=[hex(5318007),"0x64",[log]]):
             with self.assertRaises(ValueError):
                 scan("https://rpc.example",data)
+
+    def test_deployment_readiness(self):
+        from unittest.mock import patch
+        from django.contrib.auth import get_user_model
+        url=reverse("reactive_deployment_readiness")
+        form={"signer":"0x"+"1"*40,"origin_budget":"10","reaction_budget":"20","destination_budget":"30"}
+        self.assertEqual(self.client.post(url,form).status_code,403)
+        user=get_user_model().objects.create_user(username="readiness-operator",is_staff=True)
+        self.client.force_login(user)
+        env={k:"https://rpc.example" for k in ("REACTIVE_ORIGIN_RPC","REACTIVE_OMNI_RPC","REACTIVE_DESTINATION_RPC")}
+        responses=[hex(84532),"0xa",hex(5318007),"0x14","0x6000",hex(1301),"0x1e","0x6000"]
+        with patch.dict("os.environ",env),patch("studio.reactive_readiness.rpc",side_effect=responses):
+            result=self.client.post(url,form).json()
+            self.assertTrue(result["configured_budget_met"])
+            self.assertFalse(result["deployment_verified"])
+        responses[3]="0x13"
+        with patch.dict("os.environ",env),patch("studio.reactive_readiness.rpc",side_effect=responses):
+            result=self.client.post(url,form).json()
+            self.assertFalse(result["configured_budget_met"])
+            self.assertEqual(result["stages"][1]["status"],"insufficient_balance")
+        responses[4]="0x"
+        with patch.dict("os.environ",env),patch("studio.reactive_readiness.rpc",side_effect=responses):
+            self.assertEqual(self.client.post(url,form).json()["stages"][1]["status"],"infrastructure_unconfirmed")
+        self.assertEqual(self.client.post(url,dict(form,signer="0x"+"0"*40)).status_code,400)
+        self.assertEqual(self.client.post(url,dict(form,origin_budget="0")).status_code,400)
+        self.assertContains(self.client.get("/studio/"),'id="readiness-form"',count=1)

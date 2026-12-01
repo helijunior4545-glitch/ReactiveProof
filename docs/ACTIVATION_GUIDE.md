@@ -1,0 +1,13 @@
+# V5.9-pre — Testnet activation guide
+
+Official references: https://dev.reactive.network/origins-and-destinations and https://dev.reactive.network/debugging . Review the current network and faucet requirements before sending. The buildathon requires deployed addresses and transaction hashes covering the full origin-to-callback loop: https://blog.reactive.network/reactive-omni-buildathon-thirty-days-to-find-out-what-one-second-buys/ .
+
+1. Open /studio/, choose a template and enter actual public addresses. For the first run use Signal with a watched wallet you control. Preview and export the plan.
+2. From the repository root run python3 omni/scripts/import_workflow.py /absolute/path/to/plan.json . This rebuilds an allowlisted public configuration, checks the supported graph and sends nothing.
+3. Create or import a dedicated encrypted Foundry testnet keystore locally. Fund Base Sepolia ETH, Lasna REACT and Unichain Sepolia ETH. Never send or commit the private key or password.
+4. Export the reviewed network parameters from omni/deployment.env.example, SIGNER_ADDRESS, KEYSTORE_ACCOUNT, REACTOR_FUND_WEI, DESTINATION_FUND_WEI, ORIGIN_GAS_RESERVE_WEI, OMNI_GAS_RESERVE_WEI, DESTINATION_GAS_RESERVE_WEI and a new absolute DEPLOYMENT_DIR. The workbench Manage drafts tab checks configured network identity, contract code and balances against operator-entered total budgets. These are not estimates.
+5. After reviewing the plan and budgets, explicitly export CONFIRM_TESTNET_DEPLOY=YES and run python3 omni/scripts/import_workflow.py /absolute/path/to/plan.json --deploy . The local deployment pipeline checks chain IDs and funding, deploys contracts and checks wiring. Inspect any partial deployment before retrying.
+6. With the Signal origin deployed, publish a qualifying event with the existing publish-signal.sh (see SMART_ALERT_FIRST_RUN.md). Identify the Omni reaction and destination callback in the explorers or the workbench bounded event search. Verify the three receipts with verify-smart-alert.sh or the guided trace console. Do not manually invoke the callback as evidence.
+7. Record public addresses and transaction hashes and prepare the video. Do not label a preview, funding check or mocked receipt as a live run.
+
+No funded signer is supplied, no transactions are broadcast by this version, and live execution has not been verified. Server read-only calls require configured RPCs and outbound HTTPS. No new dependencies or migrations.

@@ -9,11 +9,13 @@ from studio.reactive_transfer import transfer_plan
 from studio.reactive_evidence import inspect_execution
 from studio.reactive_events import query_events
 from studio.reactive_trace import discover_trace
+from studio.reactive_readiness import deployment_readiness
 from studio.reactive_workflows import workflow_plans, WORKFLOW_CATALOG
 
 from studio.reactive_accounts import account_rules, account_rule
 
 urlpatterns = [
+    path('studio/api/deployment-readiness/', deployment_readiness, name='reactive_deployment_readiness'),
     path('studio/api/discover-trace/', discover_trace, name='reactive_discover_trace'),
     path('studio/designer/', TemplateView.as_view(template_name='reactive/designer.html'), name='reactive_designer'),
     path('studio/api/workflows/', workflow_plans, name='reactive_workflow_plans'),

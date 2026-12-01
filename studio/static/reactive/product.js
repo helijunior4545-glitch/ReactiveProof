@@ -337,3 +337,26 @@
  });
  exp.addEventListener('click',()=>{if(!report)return;const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='reactiveproof-trace.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
 })();
+
+(() => {
+ const form=document.querySelector('#readiness-form');if(!form)return;
+ const status=document.querySelector('#readiness-status'),rows=document.querySelector('#readiness-results'),submit=form.querySelector('[type=submit]');
+ let revision=0;
+ form.addEventListener('input',()=>{revision++;rows.replaceChildren();status.textContent='Inputs changed';});
+ form.addEventListener('submit',async e=>{
+  e.preventDefault();if(submit.disabled)return;const current=++revision;rows.replaceChildren();submit.disabled=true;status.textContent='Checking networks…';
+  try{
+   const response=await fetch(form.dataset.url,{method:'POST',body:new FormData(form),credentials:'same-origin'});
+   const data=await response.json();if(current!==revision)return;
+   if(!response.ok){status.textContent='Invalid readiness parameters';return;}
+   status.textContent=data.configured_budget_met?'Configured budgets met — not deployed':'Deployment readiness incomplete';
+   for(const stage of data.stages){
+    const item=document.createElement('article');const title=document.createElement('strong');title.textContent=stage.stage+' / '+stage.chain_id;
+    const state=document.createElement('p');state.textContent=stage.status.replaceAll('_',' ');
+    const balance=document.createElement('code');balance.textContent='Balance: '+(stage.balance_wei??'unknown')+' wei';
+    const budget=document.createElement('code');budget.textContent='Budget: '+stage.budget_wei+' wei';
+    item.append(title,state,balance,budget);rows.append(item);
+   }
+  }catch{if(current===revision)status.textContent='Readiness lookup unavailable';}finally{submit.disabled=false;}
+ });
+})();
