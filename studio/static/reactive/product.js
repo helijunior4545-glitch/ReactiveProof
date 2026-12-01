@@ -51,3 +51,58 @@
   });
   refresh().catch(() => { status.textContent = 'Saved drafts could not be loaded.'; });
 })();
+
+(() => {
+  const root = document.querySelector('#account-rules');
+  if (!root) return;
+  const builder = document.querySelector('#builder');
+  const status = document.querySelector('#account-status');
+  const csrf = builder.querySelector('[name=csrfmiddlewaretoken]').value;
+  const save = document.querySelector('#save-account');
+  let busy = false;
+  async function request(url, method='GET', body) {
+    const response = await fetch(url, {method, body, credentials:'same-origin', headers:{'X-CSRFToken':csrf}});
+    if (!response.ok) throw new Error('Request failed (' + response.status + ')');
+    return response.json();
+  }
+  async function refresh() {
+    const data = await request(root.dataset.url);
+    root.replaceChildren();
+    for (const rule of data.rules) {
+      const row = document.createElement('article');
+      const title = document.createElement('h3');
+      title.textContent = rule.name + ' — ' + rule.status;
+      row.append(title);
+      const detail = root.dataset.url + encodeURIComponent(rule.id) + '/';
+      const name = document.createElement('input');
+      name.value = rule.name; name.maxLength = 80; name.setAttribute('aria-label','Rule name');
+      const threshold = document.createElement('input');
+      threshold.type='number'; threshold.min='0'; threshold.max='1000000000'; threshold.step='1'; threshold.value=rule.threshold; threshold.setAttribute('aria-label','Threshold');
+      name.disabled = threshold.disabled = rule.status !== 'draft';
+      row.append(name,threshold);
+      function button(label, action) {
+        const b = document.createElement('button'); b.type='button'; b.className='button'; b.textContent=label;
+        b.addEventListener('click',()=>perform(action)); row.append(b);
+      }
+      if(rule.status==='draft') {
+        button('Save changes',()=>request(detail,'POST',new URLSearchParams({name:name.value,threshold:threshold.value})));
+        button('Request deployment',()=>request(detail,'POST',new URLSearchParams({action:'request_deployment'})));
+        button('Delete draft',()=>{if(window.confirm('Delete this draft?')) return request(detail,'DELETE');});
+      } else if(rule.status==='pending_deployment') {
+        button('Cancel request',()=>request(detail,'POST',new URLSearchParams({action:'cancel'})));
+      } else if(rule.status==='cancelled') {
+        button('Reopen draft',()=>request(detail,'POST',new URLSearchParams({action:'reopen'})));
+      }
+      root.append(row);
+    }
+  }
+  async function perform(action) {
+    if(busy) return;
+    busy=true; save.disabled=true;
+    try { await action(); await refresh(); status.textContent='Account list refreshed. No blockchain transaction submitted.'; }
+    catch(error) { status.textContent=error.message; }
+    finally {busy=false; save.disabled=false;}
+  }
+  save.addEventListener('click',()=>{if(builder.reportValidity()) perform(()=>request(root.dataset.url,'POST',new FormData(builder)));});
+  refresh().catch(error=>{status.textContent=error.message;});
+})();

@@ -1,4 +1,5 @@
 from django.contrib import admin
+from django.contrib.auth.views import LoginView, LogoutView
 from django.urls import path
 from django.views.generic import TemplateView, RedirectView
 from studio.views import health
@@ -8,6 +9,8 @@ from studio.reactive_templates import templates
 from studio.reactive_accounts import account_rules, account_rule
 
 urlpatterns = [
+    path('studio/login/', LoginView.as_view(template_name='reactive/login.html', next_page='/studio/'), name='reactive_login'),
+    path('studio/logout/', LogoutView.as_view(next_page='/studio/'), name='reactive_logout'),
     path('studio/api/templates/', templates, name='reactive_templates'),
     path('studio/api/account/rules/', account_rules, name='reactive_account_rules'),
     path('studio/api/account/rules/<uuid:pk>/', account_rule, name='reactive_account_rule'),

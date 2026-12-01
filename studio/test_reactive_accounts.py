@@ -41,3 +41,12 @@ class AccountRulesTests(TestCase):
         self.assertEqual(self.client.post(detail,{"action":"reopen"}).json()["status"],"draft")
         self.assertEqual(self.client.delete(detail).status_code,200)
         self.assertEqual(set(AutomationAudit.objects.filter(rule_id=rule["id"]).values_list("action",flat=True)),{"created","request_deployment","cancel","reopen","deleted"})
+
+    def test_management_interface(self):
+        self.assertContains(self.client.get("/studio/"), "Sign in to manage")
+        self.assertEqual(self.client.get("/studio/login/").status_code,200)
+        self.client.force_login(self.a)
+        self.assertContains(self.client.get("/studio/"), 'id="account-rules"')
+        self.assertContains(self.client.get("/studio/"), 'id="save-account"')
+        self.assertEqual(self.client.post("/studio/logout/").status_code,302)
+        self.assertEqual(self.client.get(self.url).status_code,401)
