@@ -29,3 +29,13 @@ Run `python3 omni/scripts/testnet_probe.py --output /tmp/reactiveproof-testnet.j
 
 ## V5.9.3-pre.3 — Base Sepolia read-only fallback
 Run 46744551274 confirmed Lasna chain 5318007, head 9723359, system code 239 bytes; Unichain Sepolia chain 1301, head 69306569, proxy code 218 bytes. Base Sepolia returned HTTPError at eth_chainId, with no HTTP status captured by the old probe. Add https://base-sepolia-rpc.publicnode.com as an allowlisted diagnostic fallback for Base transport or response errors, preserving each attempt and HTTP status without remote payloads. Require chain 84532 and valid block number before accepting the alternate RPC. Wrong chain is never masked. All endpoints failing still exits nonzero. No automatic fallback for signing or broadcasting, no production RPC configuration change. The alternate endpoint has not yet been verified by the new run. Source: https://www.rpc-directory.com/chains/base/sepolia .
+
+## V5.9.3-pre.4 — First-run local preparation
+The actual public RPC diagnostic run [46744999534](https://github.com/helijunior4545-glitch/ReactiveProof/actions/runs/46744999534) passed all three primary endpoints on 2026-12-01. No alternate endpoint was used. CI run 46744999560 passed 29 Django, 9 Solidity, 13 script and 3 browser tests. No deployment or callback was confirmed.
+
+From the repository root, after creating a dedicated encrypted local testnet wallet, replace PUBLIC_ADDRESS with its public address:
+
+```bash
+python3 omni/scripts/prepare_first_run.py --signer PUBLIC_ADDRESS --output-dir "$HOME/reactiveproof-first-run"
+```
+This writes signal-plan.json (accepted by import_workflow.py) and readiness.json outside the repository. It reads only the public address and queries the chain-checked RPCs. Optionally supply all three --origin-budget-wei, --reaction-budget-wei and --destination-budget-wei parameters, using independently reviewed total budgets (operating funds plus gas). With no budget input, the tool reports balances only; a nonzero balance does not establish sufficient funding. Use a fresh directory for each attempt. A report is saved even for insufficient balances or RPC failures. No signer credential is requested and the script cannot deploy, fund or send transactions. Review the plan and use the existing explicit deployment procedure. Never automatically use a diagnostic fallback for signing.
