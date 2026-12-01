@@ -31,3 +31,11 @@ class ReactiveUITests(SimpleTestCase):
         self.assertContains(response,"Operator sign in")
         self.assertNotContains(response,'id="event-query"')
         self.assertNotContains(response,'id="receipt-inspector"')
+
+    def test_catalog_in_primary_workbench(self):
+        response=self.client.get("/studio/")
+        for item in ("deposit","outgoing","signal"):
+            self.assertContains(response,'data-template-id="'+item+'"',count=1)
+        self.assertContains(response,"What do you want to automate?")
+        self.assertContains(response,'id="wf-boundaries"',count=1)
+        self.assertContains(response,"Templates create editable drafts only")

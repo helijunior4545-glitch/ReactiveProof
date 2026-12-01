@@ -8,7 +8,7 @@ from studio.reactive_templates import templates
 from studio.reactive_transfer import transfer_plan
 from studio.reactive_evidence import inspect_execution
 from studio.reactive_events import query_events
-from studio.reactive_workflows import workflow_plans
+from studio.reactive_workflows import workflow_plans, WORKFLOW_CATALOG
 
 from studio.reactive_accounts import account_rules, account_rule
 
@@ -29,6 +29,6 @@ urlpatterns = [
     path('studio/api/rules/', rules, name='reactive_rules'),
     path("admin/", admin.site.urls),
     path("", TemplateView.as_view(template_name="reactive/home.html"), name="reactive_home"),
-    path("studio/", TemplateView.as_view(template_name="reactive/workbench.html"), name="reactive_studio"),
+    path("studio/", TemplateView.as_view(template_name="reactive/workbench.html", extra_context={"workflow_catalog":WORKFLOW_CATALOG}), name="reactive_studio"),
     path("studio/health/", health, name="reactive_health"),
 ]

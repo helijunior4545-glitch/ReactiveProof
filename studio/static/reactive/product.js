@@ -192,6 +192,9 @@
  const fields=form.elements, status=document.querySelector('#wf-status'),result=document.querySelector('#wf-result'),trace=document.querySelector('#wf-trace'),save=document.querySelector('#wf-save'),exp=document.querySelector('#wf-export'),submit=form.querySelector('[type=submit]'),drafts=document.querySelector('#wf-drafts');
  const names={signal:'Origin signal',incoming:'Incoming ERC-20',outgoing:'Outgoing ERC-20'};
  let activeId='',report=null,revision=0,busy=false;
+ const boundaries=document.querySelector('#wf-boundaries'), boundaryRows=document.querySelector('#wf-boundary-rows'), cards=[...form.querySelectorAll('[data-template-id]')];
+ function clearBoundaries(){if(boundaries)boundaries.hidden=true;if(boundaryRows)boundaryRows.replaceChildren();}
+ function markTemplate(id){for(const card of cards)card.setAttribute('aria-pressed',String(card.dataset.templateId===id));}
  function selectNode(node){
   for(const button of form.querySelectorAll('[data-node]')){const selected=button.dataset.node===node;button.classList.toggle('selected',selected);button.setAttribute('aria-pressed',String(selected));}
   for(const panel of form.querySelectorAll('[data-properties]'))panel.hidden=panel.dataset.properties!==node;
@@ -203,7 +206,7 @@
   document.querySelector('#wf-trigger-summary').textContent=fields.wallet.value||'Select watched wallet';
   document.querySelector('#wf-min-summary').textContent='≥ '+fields.minimum.value+' raw units';
  }
- function dirty(){revision++;report=null;exp.disabled=true;result.textContent='';trace.replaceChildren();status.textContent='Unsaved changes';update();}
+ function dirty(){revision++;report=null;exp.disabled=true;result.textContent='';trace.replaceChildren();clearBoundaries();markTemplate('');status.textContent='Unsaved changes';update();}
  function load(d){
   activeId=d?d.id:'';
   const p=d?d.plan:{name:'My automation',kind:'signal',wallet:'',token:'',minimum:'100',sample:'150'};
@@ -231,7 +234,7 @@
   for(const name of ['name','wallet','token','minimum','sample']){
    const field=fields[name];if(!field.disabled&&!field.checkValidity()){selectNode(name==='minimum'?'condition':'trigger');field.reportValidity();return;}
   }
-  const current=++revision;report=null;exp.disabled=true;setBusy(true);status.textContent='Validating workflow…';
+  const current=++revision;report=null;exp.disabled=true;clearBoundaries();setBusy(true);status.textContent='Validating workflow…';
   try{
    const data=new FormData(form);data.set('action',action);if(action==='save'&&activeId)data.set('id',activeId);
    const response=await request(data);
@@ -243,6 +246,16 @@
    for(const message of ['Origin event assumed','Threshold '+(report.preview.matched?'matched':'not matched'),report.preview.matched?'Expected callback: record alert':'Expected callback: none']){
     const line=document.createElement('div');line.className='wf-trace-line';line.textContent=message;trace.append(line);
    }
+   if(boundaries&&boundaryRows&&Array.isArray(report.preview.boundary_cases)){
+    for(const entry of report.preview.boundary_cases){
+     const card=document.createElement('article');card.className='boundary-card';
+     const title=document.createElement('small');title.textContent=({below:'BELOW THRESHOLD',at:'AT THRESHOLD',above:'ABOVE THRESHOLD'})[entry.case];
+     const value=document.createElement('strong');value.textContent=entry.value_raw===null?'Not representable':entry.value_raw;
+     const verdict=document.createElement('span');verdict.textContent=entry.matched===null?'Outside uint256':entry.matched?'Would trigger':'Would not trigger';verdict.className=entry.matched===true?'boundary-match':'';
+     card.append(title,value,verdict);boundaryRows.append(card);
+    }
+    boundaries.hidden=false;
+   }
    result.textContent=JSON.stringify(report.deployment,null,2);exp.disabled=false;
    if(action==='save')await refresh();
   }catch(error){if(current===revision)status.textContent=error.message;}finally{setBusy(false);}
@@ -253,6 +266,12 @@
  form.addEventListener('input',dirty);form.addEventListener('submit',e=>{e.preventDefault();run('preview');});
  save.addEventListener('click',()=>run('save'));document.querySelector('#wf-new').addEventListener('click',()=>{if(!busy)load(null);});
  exp.addEventListener('click',()=>{if(!report)return;const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='reactiveproof-workflow.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
+ for(const card of cards)card.addEventListener('click',()=>{
+  if(busy)return;
+  if((activeId||fields.wallet.value||fields.token.value)&&!window.confirm('Start a new draft with this template? Save any current changes first.'))return;
+  load(null);fields.name.value=card.dataset.name;fields.kind.value=card.dataset.kind;fields.minimum.value=card.dataset.minimum;fields.sample.value=card.dataset.sample;
+  dirty();markTemplate(card.dataset.templateId);selectNode('trigger');status.textContent='Template loaded — enter your public addresses';fields.wallet.focus();
+ });
  const example=document.querySelector('#wf-example');if(example)example.addEventListener('click',()=>{if(busy)return;load(null);fields.name.value='Example wallet alert';fields.kind.value='incoming';fields.wallet.value='0x'+'11'.repeat(20);fields.token.value='0x'+'22'.repeat(20);fields.minimum.value='100';fields.sample.value='150';dirty();status.textContent='Fictional example loaded — run preview';});
  update();refresh().catch(()=>{status.textContent='Session drafts unavailable';});
 })();

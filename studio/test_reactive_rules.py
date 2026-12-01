@@ -183,3 +183,29 @@ class RuleTests(TestCase):
         for i in range(20):
             self.assertEqual(self.client.post(url,form).status_code,201)
         self.assertEqual(self.client.post(url,form).status_code,409)
+
+    def test_workflow_catalog_boundary_previews(self):
+        from studio.reactive_workflows import WORKFLOW_CATALOG
+        url=reverse("reactive_workflow_plans")
+        self.assertEqual({item["kind"] for item in WORKFLOW_CATALOG},{"incoming","outgoing","signal"})
+        for item in WORKFLOW_CATALOG:
+            with self.subTest(kind=item["kind"]):
+                form={"name":item["name"],"kind":item["kind"],"wallet":"0x"+"1"*40,
+                      "token":"" if item["kind"]=="signal" else "0x"+"2"*40,
+                      "minimum":item["minimum"],"sample":item["sample"]}
+                report=self.client.post(url,form).json()
+                cases=report["preview"]["boundary_cases"]
+                self.assertEqual([c["case"] for c in cases],["below","at","above"])
+                self.assertEqual([c["value_raw"] for c in cases],["99","100","101"])
+                self.assertEqual([c["matched"] for c in cases],[False,True,True])
+                self.assertEqual(report["deployment"]["status"],"not_deployed")
+                self.assertFalse(report["live"])
+                self.assertEqual(report["preview"]["transactions"],[])
+                zero=self.client.post(url,dict(form,minimum="0")).json()["preview"]["boundary_cases"]
+                self.assertIsNone(zero[0]["value_raw"])
+                self.assertEqual(zero[0]["expected_action"],"outside_uint256")
+                self.assertTrue(zero[1]["matched"])
+                maximum=self.client.post(url,dict(form,minimum=str(2**256-1))).json()["preview"]["boundary_cases"]
+                self.assertEqual(maximum[1]["value_raw"],str(2**256-1))
+                self.assertIsNone(maximum[2]["value_raw"])
+        self.assertEqual(self.client.get(url).json()["drafts"],[])

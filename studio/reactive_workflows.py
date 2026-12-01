@@ -7,6 +7,30 @@ from django.views.decorators.http import require_http_methods
 
 SESSION_KEY="reactive_visual_workflows_v1"
 MAX_DRAFTS=20
+WORKFLOW_CATALOG=(
+    {"id":"deposit","name":"Incoming payment alert","kind":"incoming","icon":"↓",
+     "description":"Watch a token payment arriving at your wallet and record a cross-chain alert.",
+     "minimum":"100","sample":"150","required":"Wallet and ERC-20 token contract"},
+    {"id":"outgoing","name":"Outgoing transfer alert","kind":"outgoing","icon":"↑",
+     "description":"Record an alert when your watched wallet sends a qualifying token amount.",
+     "minimum":"100","sample":"150","required":"Wallet and ERC-20 token contract"},
+    {"id":"signal","name":"Custom signal alert","kind":"signal","icon":"↗",
+     "description":"React when the dedicated Signal contract publishes a qualifying value.",
+     "minimum":"100","sample":"150","required":"Wallet; deploy the Signal contract"},
+)
+
+def boundary_cases(minimum):
+    """Evaluate reachable uint256 neighbors without overflow or float conversion."""
+    limit=2**256-1
+    cases=[]
+    for label,value in (("below",minimum-1),("at",minimum),("above",minimum+1)):
+        if 0<=value<=limit:
+            cases.append({"case":label,"value_raw":str(value),"matched":value>=minimum,
+                          "expected_action":"record_alert" if value>=minimum else "none"})
+        else:
+            cases.append({"case":label,"value_raw":None,"matched":None,"expected_action":"outside_uint256"})
+    return cases
+
 ADDRESS=r"\A0x[0-9a-fA-F]{40}\Z"
 
 class RawAmount(forms.RegexField):
@@ -52,7 +76,8 @@ def make_plan(data):
                      {"id":"action","type":"record_alert","chain_id":1301}],
             "edges":[["trigger","condition"],["condition","action"]],
             "preview":{"mode":"simulation","matched":matched,"expected_action":"record_alert" if matched else "none",
-                       "assumption":"A matching, correctly encoded origin event is assumed.","transactions":[]},
+                       "assumption":"A matching, correctly encoded origin event is assumed.","transactions":[],
+                       "boundary_cases":boundary_cases(int(data["minimum"]))}},
             "deployment":{"status":"not_deployed","environment":env,"requires_funded_signer":True},
             "live":False}
 
