@@ -9,3 +9,7 @@ Run bash omni/scripts/deploy-smart-alert.sh. The script deploys three contracts,
 Next: publish a below-threshold signal and a qualifying signal from WATCHED_USER; collect origin, Omni and destination receipts and correlate Requested and AlertRecorded IDs. No manual callback counts as evidence.
 
 The deployment script has not been executed against live networks. Foundry CLI output schema, RPC endpoints, operation code and sufficient funding remain live-validation gates.
+
+## V5.1-pre safety gates
+
+Before deployment, set ORIGIN_GAS_RESERVE_WEI, OMNI_GAS_RESERVE_WEI and DESTINATION_GAS_RESERVE_WEI to positive integer budgets derived from current estimates. The script checks balances against specified reserves plus contract operating funds; it does not guarantee actual gas costs. It now checks each creation receipt and records the three addresses after successful activation. Never retry an interrupted deployment blindly. Confirm signer ownership locally before running. No live wallet or funded deployment has been verified.

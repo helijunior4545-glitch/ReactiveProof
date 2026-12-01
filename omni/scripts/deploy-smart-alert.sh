@@ -11,20 +11,57 @@ cd "$(dirname "$0")/.."
 [[ "$THRESHOLD" =~ ^[0-9]+$ && "$REACTOR_FUND_WEI" =~ ^[1-9][0-9]*$ && "$DESTINATION_FUND_WEI" =~ ^[1-9][0-9]*$ ]] || exit 1
 [[ "${CONFIRM_TESTNET_DEPLOY:-}" == YES ]] || { echo "Explicit testnet deployment confirmation required"; exit 1; }
 [[ "$ORIGIN_CHAIN_ID" == 84532 && "$OMNI_CHAIN_ID" == 5318007 && "$DESTINATION_CHAIN_ID" == 1301 ]] || { echo "Only configured testnets permitted"; exit 1; }
+# Validate public parameters and explicit gas budgets before any send.
+: "${ORIGIN_GAS_RESERVE_WEI:?Set origin deployment and signal gas budget}"
+: "${OMNI_GAS_RESERVE_WEI:?Set Omni deployment and activation gas budget}"
+: "${DESTINATION_GAS_RESERVE_WEI:?Set destination deployment gas budget}"
+[[ "$SIGNER_ADDRESS" =~ ^0x[0-9a-fA-F]{40}$ && "$WATCHED_USER" =~ ^0x[0-9a-fA-F]{40}$ ]]
+[[ "${OMNI_SYSTEM,,}" == 0x8888888888888888888888888888888888888888 && "${DESTINATION_PROXY,,}" == 0x775c9b990ade401060b78d0e98684eef8d2466c1 ]]
+[[ "$DEPLOYMENT_DIR" == /* && ! -e "$DEPLOYMENT_DIR" ]]
+for budget in "$ORIGIN_GAS_RESERVE_WEI" "$OMNI_GAS_RESERVE_WEI" "$DESTINATION_GAS_RESERVE_WEI"; do
+  [[ "$budget" =~ ^[1-9][0-9]*$ ]]
+done
 bash scripts/install-omni-lib.sh
 bash scripts/preflight.sh
+check_budget() {
+  local label="$1" rpc="$2" funding="$3" reserve="$4" balance
+  balance=$(cast balance "$SIGNER_ADDRESS" --rpc-url "$rpc")
+  python3 - "$label" "$balance" "$funding" "$reserve" <<'PY'
+import sys
+label, balance, funding, reserve = sys.argv[1:]
+if int(balance) < int(funding) + int(reserve):
+    raise SystemExit(f"{label}: insufficient balance for specified funding and gas budget")
+PY
+}
+check_budget origin "$ORIGIN_RPC" 0 "$ORIGIN_GAS_RESERVE_WEI"
+check_budget omni "$OMNI_RPC" "$REACTOR_FUND_WEI" "$OMNI_GAS_RESERVE_WEI"
+check_budget destination "$DESTINATION_RPC" "$DESTINATION_FUND_WEI" "$DESTINATION_GAS_RESERVE_WEI"
 mkdir "$DEPLOYMENT_DIR"
+trap 'echo "Deployment stopped; inspect saved receipts and chain state before retrying." >&2' ERR
 deploy() {
   local rpc="$1" label="$2" contract="$3" value="$4"; shift 4
   local args=()
   if (( $# )); then args=(--constructor-args "$@"); fi
   forge create "$contract" --rpc-url "$rpc" --account "$KEYSTORE_ACCOUNT" --sender "$SIGNER_ADDRESS" --value "$value" --broadcast --json "${args[@]}" | tee "$DEPLOYMENT_DIR/$label.json" >&2
-  python3 -c 'import json,sys; x=json.load(open(sys.argv[1])); print(x["deployedTo"])' "$DEPLOYMENT_DIR/$label.json"
+  local address tx
+  address=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["deployedTo"])' "$DEPLOYMENT_DIR/$label.json")
+  tx=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["transactionHash"])' "$DEPLOYMENT_DIR/$label.json")
+  cast receipt "$tx" --rpc-url "$rpc" --json > "$DEPLOYMENT_DIR/$label.receipt.json"
+  python3 scripts/check_deployment_receipt.py "$DEPLOYMENT_DIR/$label.receipt.json" "$tx" "$SIGNER_ADDRESS" "$address"
+  [[ "$(cast code "$address" --rpc-url "$rpc")" != 0x ]]
+  printf '%s\n' "$address"
 }
 origin=$(deploy "$ORIGIN_RPC" origin src/Origin.sol:Origin 0)
 reactor=$(deploy "$OMNI_RPC" reactor src/Reactor.sol:Reactor "$REACTOR_FUND_WEI" "$ORIGIN_CHAIN_ID" "$origin" "$DESTINATION_CHAIN_ID" "$WATCHED_USER" "$THRESHOLD")
 destination=$(deploy "$DESTINATION_RPC" destination src/Destination.sol:Destination "$DESTINATION_FUND_WEI" "$DESTINATION_PROXY" "$reactor")
 cast send "$reactor" 'activate(address)' "$destination" --rpc-url "$OMNI_RPC" --account "$KEYSTORE_ACCOUNT" --from "$SIGNER_ADDRESS" --json | tee "$DEPLOYMENT_DIR/activation.json"
+python3 - "$DEPLOYMENT_DIR/activation.json" "$SIGNER_ADDRESS" "$reactor" <<'PY'
+import json,sys
+r=json.load(open(sys.argv[1]))
+if r["status"] not in (1,"0x1","0x01") or r["from"].lower()!=sys.argv[2].lower() or r["to"].lower()!=sys.argv[3].lower():
+    raise SystemExit("Invalid activation receipt")
+PY
 [[ "$(cast call "$reactor" 'recipient()(address)' --rpc-url "$OMNI_RPC" | tr '[:upper:]' '[:lower:]')" == "$(echo "$destination" | tr '[:upper:]' '[:lower:]')" ]]
+printf 'ORIGIN_ADDRESS=%s\nREACTOR_ADDRESS=%s\nDESTINATION_ADDRESS=%s\n' "$origin" "$reactor" "$destination" > "$DEPLOYMENT_DIR/addresses.env"
 printf 'Origin: %s\nReactor: %s\nDestination: %s\n' "$origin" "$reactor" "$destination"
 echo "Deployment submitted; independently verify receipts and subscription before publishing signals."

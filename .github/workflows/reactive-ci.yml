@@ -20,7 +20,7 @@ jobs:
       - run: bash scripts/install-omni-lib.sh
       - run: for script in scripts/*.sh; do bash -n "$script" || exit 1; done
       - run: python3 -m py_compile scripts/verify_receipts.py
-      - run: python3 -m unittest discover -s scripts -p 'test_verify_receipts.py' -v
+      - run: python3 -m unittest discover -s scripts -p 'test_*.py' -v
       - run: forge build
       - run: forge test -vv
   django:
