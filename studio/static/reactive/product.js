@@ -177,7 +177,20 @@
     const id=document.createElement('code');id.textContent='Event ID: '+event.event_id;
     const copy=document.createElement('button');copy.className='button';copy.type='button';copy.textContent='Copy transaction';
     copy.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(event.transaction);copy.textContent='Copied';}catch{copy.textContent='Select hash to copy';}});
-    row.append(title,amount,tx,id,copy);rows.append(row);
+    row.append(title,amount,tx,id,copy);
+    const traceForm=document.querySelector('#trace-discovery');
+    if(traceForm&&['signal','incoming','outgoing'].includes(data.kind)){
+      const open=document.createElement('button');open.type='button';open.className='button primary';open.textContent='Trace this event ↗';
+      open.addEventListener('click',()=>{
+        if(traceForm.querySelector('[type=submit]').disabled)return;
+        for(const [key,value] of Object.entries({kind:data.kind,origin:event.transaction,log_index:event.log_index,origin_contract:data.contract,wallet:data.wallet,minimum:data.minimum_raw}))traceForm.elements[key].value=value;
+        for(const key of ['reaction_contract','destination_contract','reaction_end','destination_end'])traceForm.elements[key].value='';
+        traceForm.dispatchEvent(new Event('input'));
+        document.querySelector('.wb-tabs [data-wb-link="evidence"]').click();
+        traceForm.elements.reaction_contract.focus();
+      });row.append(open);
+    }
+    rows.append(row);
    }
    older.disabled=data.next_end_block===null;exp.disabled=false;
   }catch{if(current===revision)status.textContent='Network lookup unavailable';}finally{submit.disabled=false;}
@@ -287,4 +300,40 @@
  }
  root.addEventListener('click',e=>{const a=e.target.closest('[data-wb-link]');if(!a)return;const key=a.dataset.wbLink;if(!hashes[key])return;e.preventDefault();history.replaceState(null,'','#'+hashes[key]);show();});
  window.addEventListener('hashchange',show);show();
+})();
+
+(() => {
+ const form=document.querySelector('#trace-discovery');if(!form)return;
+ const status=document.querySelector('#trace-discovery-status'),rows=document.querySelector('#trace-discovery-results'),exp=document.querySelector('#trace-discovery-export'),submit=form.querySelector('[type=submit]');
+ let report=null,revision=0;
+ function clear(){report=null;exp.disabled=true;rows.replaceChildren();}
+ form.addEventListener('input',()=>{revision++;clear();status.textContent='Trace inputs changed';});
+ form.addEventListener('submit',async e=>{
+  e.preventDefault();if(submit.disabled)return;const current=++revision;clear();submit.disabled=true;status.textContent='Searching configured networks…';
+  try{
+   const response=await fetch(form.dataset.url,{method:'POST',body:new FormData(form),credentials:'same-origin'});
+   const data=await response.json();if(current!==revision)return;
+   if(!response.ok){status.textContent='Invalid trace parameters';return;}
+   report=data;status.textContent=({matched:'Events matched — receipt correlation only',below_threshold:'Origin amount below threshold',mismatch:'Receipt mismatch',incomplete:'Trace incomplete'})[data.status]||data.status;
+   for(const name of ['origin','reaction','destination']){
+    const stage=data.stages.find(s=>s.stage===name)||{stage:name,status:'not_checked'};
+    const item=document.createElement('article');item.className='trace-stage';item.dataset.status=stage.status;
+    const head=document.createElement('strong');head.textContent=({origin:'01 / Origin',reaction:'02 / Reactive Omni',destination:'03 / Callback'})[name];
+    const label=document.createElement('span');label.textContent=stage.status.replaceAll('_',' ');
+    item.append(head,label);
+    if(stage.transaction){const hash=document.createElement('code');hash.textContent=stage.transaction;item.append(hash);}
+    if(stage.from_block!==undefined){const range=document.createElement('small');range.textContent='Blocks '+stage.from_block+'–'+stage.to_block;item.append(range);}
+    rows.append(item);
+   }
+   if(data.event_id){const id=document.createElement('code');id.className='trace-id';id.textContent='Event ID: '+data.event_id;rows.append(id);}
+   const manual=document.querySelector('#receipt-inspector');
+   if(manual&&data.correlation_verified&&!manual.querySelector('[type=submit]').disabled){
+    for(const s of data.stages)if(s.transaction)manual.elements[s.stage].value=s.transaction;
+    for(const key of ['kind','origin_contract','reaction_contract','destination_contract','wallet','minimum','log_index'])manual.elements[key].value=form.elements[key].value;
+    manual.dispatchEvent(new Event('input'));
+   }
+   exp.disabled=false;
+  }catch{if(current===revision)status.textContent='Trace lookup unavailable';}finally{submit.disabled=false;}
+ });
+ exp.addEventListener('click',()=>{if(!report)return;const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='reactiveproof-trace.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
 })();

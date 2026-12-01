@@ -209,3 +209,67 @@ class RuleTests(TestCase):
                 self.assertEqual(maximum[1]["value_raw"],str(2**256-1))
                 self.assertIsNone(maximum[2]["value_raw"])
         self.assertEqual(self.client.get(url).json()["drafts"],[])
+
+    def test_guided_trace_discovery(self):
+        from unittest.mock import patch
+        from django.contrib.auth import get_user_model
+        from studio.reactive_correlation import topic, keccak, word
+        url=reverse("reactive_discover_trace")
+        form={"kind":"incoming","origin":"0x"+"1"*64,"origin_contract":"0x"+"1"*40,
+              "reaction_contract":"0x"+"2"*40,"destination_contract":"0x"+"3"*40,
+              "wallet":"0x"+"4"*40,"minimum":"100","log_index":"3","blocks":"100"}
+        self.assertEqual(self.client.post(url,form).status_code,403)
+        user=get_user_model().objects.create_user(username="trace-operator",is_staff=True)
+        self.client.force_login(user)
+        event_id="0x"+keccak(word(84532)+word(int(form["origin_contract"],16))+bytes.fromhex(form["origin"][2:])+word(3)).hex()
+        wallet="0x"+form["wallet"][2:].zfill(64)
+        stages=("origin","reaction","destination")
+        signatures=("Transfer(address,address,uint256)","Requested(bytes32,address,uint256)","AlertRecorded(bytes32,address,uint256,uint256)")
+        txs=[form["origin"],"0x"+"2"*64,"0x"+"3"*64]
+        receipts={}
+        for i,stage in enumerate(stages):
+            log={"address":form[stage+"_contract"],"topics":[topic(signatures[i]),"0x"+word(5).hex() if i==0 else event_id,wallet],
+                 "data":"0x"+word(100).hex()+(word(999).hex() if i==2 else ""),"logIndex":"0x3","blockNumber":"0x10","blockHash":"0x"+"9"*64,"transactionHash":txs[i]}
+            receipts[stage]={"status":"0x1","transactionHash":txs[i],"blockNumber":"0x10","logs":[log]}
+        env={k:"https://rpc.example" for k in ("REACTIVE_ORIGIN_RPC","REACTIVE_OMNI_RPC","REACTIVE_DESTINATION_RPC")}
+        def inspect(url,chain,tx,raw,stage):
+            raw[stage]=receipts[stage]
+            return {"status":"success","transaction":tx,"block":"16","log_count":1}
+        def scan(url,data):
+            self.assertEqual(data["event_id"],event_id)
+            stage="reaction" if data["kind"]=="reaction" else "destination"
+            return {"from_block":"1","to_block":"100","events":[{"transaction":receipts[stage]["transactionHash"]}]}
+        with patch.dict("os.environ",env),patch("studio.reactive_trace.inspect_receipt",side_effect=inspect),patch("studio.reactive_trace.scan",side_effect=scan):
+            result=self.client.post(url,form).json()
+            self.assertTrue(result["correlation_verified"])
+            self.assertEqual(result["status"],"matched")
+            self.assertEqual([s["transaction"] for s in result["stages"]],txs)
+            self.assertEqual(self.client.post(url,dict(form,minimum="101")).json()["status"],"below_threshold")
+            self.assertEqual(self.client.post(url,dict(form,log_index="4")).json()["stages"][0]["status"],"event_mismatch")
+        with patch.dict("os.environ",env),patch("studio.reactive_trace.inspect_receipt",side_effect=inspect),patch("studio.reactive_trace.scan",return_value={"from_block":"1","to_block":"100","events":[]}):
+            result=self.client.post(url,form).json()
+            self.assertFalse(result["correlation_verified"])
+            self.assertEqual(result["stages"][2]["status"],"not_found_in_window")
+        self.assertEqual(self.client.post(url,dict(form,blocks="501")).status_code,400)
+        csrf_client=Client(enforce_csrf_checks=True)
+        csrf_client.force_login(user)
+        self.assertEqual(csrf_client.post(url,form).status_code,403)
+        self.assertContains(self.client.get("/studio/"),'id="trace-discovery"',count=1)
+
+    def test_downstream_scan_event_id_filter(self):
+        from unittest.mock import patch
+        from studio.reactive_events import scan
+        from studio.reactive_correlation import topic,word
+        address="0x"+"1"*40
+        wallet="0x"+"2"*40
+        event_id="0x"+word(42).hex()
+        data={"kind":"reaction","contract":address,"wallet":wallet,"blocks":100,"end_block":None,"minimum":0,"event_id":event_id}
+        log={"address":address,"topics":[topic("Requested(bytes32,address,uint256)"),event_id,"0x"+wallet[2:].zfill(64)],
+             "data":"0x"+word(10).hex(),"blockNumber":"0x64","blockHash":"0x"+"3"*64,"logIndex":"0x1","transactionHash":"0x"+"4"*64}
+        with patch("studio.reactive_events.rpc",side_effect=[hex(5318007),"0x64",[log]]) as mocked:
+            self.assertEqual(scan("https://rpc.example",data)["count"],1)
+            self.assertEqual(mocked.call_args_list[-1].args[2][0]["topics"][1],event_id)
+        log["topics"][1]="0x"+word(43).hex()
+        with patch("studio.reactive_events.rpc",side_effect=[hex(5318007),"0x64",[log]]):
+            with self.assertRaises(ValueError):
+                scan("https://rpc.example",data)

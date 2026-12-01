@@ -51,6 +51,12 @@ def scan(url, data):
     wallet="0x"+data["wallet"][2:].lower().zfill(64)
     signature_hash=topic(signature)
     topics=[signature_hash]+[None]*(wallet_pos-1)+[wallet]
+    event_filter=data.get("event_id")
+    if event_filter is not None:
+        if data["kind"] not in ("reaction","callback"):
+            raise ValueError("Event ID filter is only valid for downstream events")
+        event_filter=hexword(event_filter)
+        topics[1]=event_filter
     raw=rpc(url,"eth_getLogs",[{"address":contract,"fromBlock":hex(start),"toBlock":hex(end),"topics":topics}])
     if not isinstance(raw,list) or len(raw)>MAX_EVENTS:
         raise ValueError("Too many or malformed events; narrow range")
@@ -65,6 +71,8 @@ def scan(url, data):
         ts=[hexword(t) for t in ts]
         if ts[0]!=signature_hash or ts[wallet_pos]!=wallet:
             raise ValueError("Unexpected signature or wallet")
+        if event_filter is not None and ts[1]!=event_filter:
+            raise ValueError("Unexpected event identifier")
         if data["kind"] in ("incoming","outgoing") and any(int(t,16)>=2**160 for t in ts[1:]):
             raise ValueError("Malformed transfer address")
         encoded=hexword(log["data"],size)
