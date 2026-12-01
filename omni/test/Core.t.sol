@@ -28,14 +28,18 @@ contract CoreTest {
         l.op_code=3; l.tx_hash=1; l.log_index=2;
     }
     function testThresholdAndReplay() public {
-        vm.prank(r.SYSTEM()); r.react(signal(99));
-        require(MockSystem(r.SYSTEM()).requests()==0);
-        vm.prank(r.SYSTEM()); r.react(signal(100));
-        vm.prank(r.SYSTEM()); r.react(signal(100));
+        Reactor.LogRecord memory low=signal(99);
+        Reactor.LogRecord memory high=signal(100);
+        address system=r.SYSTEM();
+        vm.prank(system); r.react(low);
+        require(MockSystem(system).requests()==0);
+        vm.prank(system); r.react(high);
+        vm.prank(system); r.react(high);
         require(MockSystem(r.SYSTEM()).requests()==1);
     }
     function testUnauthorizedReaction() public {
-        vm.expectRevert(); r.react(signal(100));
+        Reactor.LogRecord memory l=signal(100);
+        vm.expectRevert(); r.react(l);
     }
     function testCallbackAuthentication() public {
         bytes32 id=bytes32(uint256(1));
