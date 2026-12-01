@@ -23,3 +23,16 @@ class RuleTests(TestCase):
         for i in range(20):
             self.assertEqual(self.client.post(url,{"name":str(i),"threshold":i}).status_code,201)
         self.assertEqual(self.client.post(url,{"name":"Extra","threshold":1}).status_code,409)
+
+    def test_templates_create_isolated_drafts(self):
+        catalog=self.client.get(reverse("reactive_templates")).json()
+        self.assertFalse(catalog["live"])
+        self.assertEqual(len(catalog["templates"]),3)
+        for preset in catalog["templates"]:
+            self.assertTrue(preset["requires_deployment"])
+            result=self.client.post(reverse("reactive_rules"),{"name":preset["name"],"threshold":preset["threshold"]})
+            self.assertEqual(result.status_code,201)
+            self.assertEqual(result.json()["status"],"draft")
+            self.assertEqual(result.json()["threshold"],preset["threshold"])
+        self.assertEqual(Client().get(reverse("reactive_rules")).json()["rules"],[])
+        self.assertEqual(self.client.post(reverse("reactive_templates")).status_code,405)
