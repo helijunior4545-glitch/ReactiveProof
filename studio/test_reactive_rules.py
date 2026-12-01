@@ -299,3 +299,47 @@ class RuleTests(TestCase):
         self.assertEqual(self.client.post(url,dict(form,signer="0x"+"0"*40)).status_code,400)
         self.assertEqual(self.client.post(url,dict(form,origin_budget="0")).status_code,400)
         self.assertContains(self.client.get("/studio/"),'id="readiness-form"',count=1)
+
+    def test_public_evidence_snapshot(self):
+        import json
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+        from django.core.management import call_command, CommandError
+        from studio.reactive_correlation import topic, keccak, word
+        from studio.reactive_public_evidence import SCHEMA, summarize
+        stages=("origin","reaction","destination")
+        plan={s:"0x"+str(i)*64 for i,s in enumerate(stages,1)}
+        plan.update({s+"_contract":"0x"+str(i)*40 for i,s in enumerate(stages,1)})
+        plan.update(kind="signal",wallet="0x"+"4"*40,minimum="100",log_index="3")
+        event_id="0x"+keccak(word(84532)+word(int(plan["origin_contract"],16))+bytes.fromhex(plan["origin"][2:])+word(3)).hex()
+        w="0x"+plan["wallet"][2:].zfill(64)
+        sigs=("Signal(address,uint256,uint256)","Requested(bytes32,address,uint256)","AlertRecorded(bytes32,address,uint256,uint256)")
+        receipts={}
+        for i,s in enumerate(stages):
+            topics=[topic(sigs[i]),w if i==0 else event_id,"0x"+word(1).hex() if i==0 else w]
+            receipts[s]={"status":"0x1","transactionHash":plan[s],"blockNumber":"0x10",
+                         "logs":[{"address":plan[s+"_contract"],"topics":topics,"data":"0x"+word(100).hex()+(word(999).hex() if i==2 else ""),"logIndex":"0x3"}]}
+        manifest={"schema":SCHEMA,"execution":{"plan":plan,"receipts":receipts}}
+        self.assertTrue(summarize(manifest)["execution"]["correlation_verified_in_snapshot"])
+        self.assertFalse(summarize(manifest)["execution"]["live_rpc_verified"])
+        with TemporaryDirectory() as directory:
+            file=Path(directory)/"public.json"
+            env={k:"https://rpc.example" for k in ("REACTIVE_ORIGIN_RPC","REACTIVE_OMNI_RPC","REACTIVE_DESTINATION_RPC")}
+            def inspect(url,chain,tx,raw,stage):
+                raw[stage]=receipts[stage]
+                return {"status":"success"}
+            with patch.dict("os.environ",env),patch("studio.management.commands.export_reactive_evidence.inspect_receipt",side_effect=inspect):
+                call_command("export_reactive_evidence",output=str(file),**plan)
+                with self.assertRaises(CommandError):
+                    call_command("export_reactive_evidence",output=str(file),**plan)
+            with patch("studio.reactive_public_evidence.MANIFEST",file):
+                result=Client().get(reverse("reactive_public_evidence")).json()
+                self.assertEqual(result["status"],"published_snapshot")
+                self.assertEqual(result["execution"]["event_id"],event_id)
+                self.assertContains(Client().get("/studio/"),plan["destination"])
+                self.assertEqual(Client().post(reverse("reactive_public_evidence")).status_code,405)
+                corrupted=json.loads(file.read_text())
+                corrupted["execution"]["receipts"]["destination"]["logs"][0]["topics"][1]="0x"+word(99).hex()
+                file.write_text(json.dumps(corrupted))
+                self.assertEqual(Client().get(reverse("reactive_public_evidence")).json()["status"],"unavailable")

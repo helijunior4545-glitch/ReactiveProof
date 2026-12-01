@@ -10,11 +10,13 @@ from studio.reactive_evidence import inspect_execution
 from studio.reactive_events import query_events
 from studio.reactive_trace import discover_trace
 from studio.reactive_readiness import deployment_readiness
-from studio.reactive_workflows import workflow_plans, WORKFLOW_CATALOG
+from studio.reactive_workflows import workflow_plans
+from studio.reactive_public_evidence import WorkbenchView, public_evidence
 
 from studio.reactive_accounts import account_rules, account_rule
 
 urlpatterns = [
+    path('studio/api/public-evidence/', public_evidence, name='reactive_public_evidence'),
     path('studio/api/deployment-readiness/', deployment_readiness, name='reactive_deployment_readiness'),
     path('studio/api/discover-trace/', discover_trace, name='reactive_discover_trace'),
     path('studio/designer/', TemplateView.as_view(template_name='reactive/designer.html'), name='reactive_designer'),
@@ -33,6 +35,6 @@ urlpatterns = [
     path('studio/api/rules/', rules, name='reactive_rules'),
     path("admin/", admin.site.urls),
     path("", TemplateView.as_view(template_name="reactive/home.html"), name="reactive_home"),
-    path("studio/", TemplateView.as_view(template_name="reactive/workbench.html", extra_context={"workflow_catalog":WORKFLOW_CATALOG}), name="reactive_studio"),
+    path("studio/", WorkbenchView.as_view(), name="reactive_studio"),
     path("studio/health/", health, name="reactive_health"),
 ]

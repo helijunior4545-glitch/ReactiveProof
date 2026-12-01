@@ -39,3 +39,9 @@ class ReactiveUITests(SimpleTestCase):
         self.assertContains(response,"What do you want to automate?")
         self.assertContains(response,'id="wf-boundaries"',count=1)
         self.assertContains(response,"Templates create editable drafts only")
+
+    def test_public_evidence_empty_by_default(self):
+        self.assertContains(self.client.get("/studio/"),"No real execution evidence published yet.")
+        result=self.client.get("/studio/api/public-evidence/").json()
+        self.assertEqual(result["status"],"not_published")
+        self.assertIsNone(result["execution"])

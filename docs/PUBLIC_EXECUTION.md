@@ -1,0 +1,11 @@
+# Public execution evidence
+The public workbench Verify execution tab renders the repository-controlled studio/public_execution.json snapshot. The initial file intentionally has a null execution. Public GET requests never query RPCs and never accept arbitrary evidence. The exporter re-fetches successful receipts from the three chain-checked HTTPS RPCs, checks the selected log, wallet, amount and matching event ID, and writes a new local file only if correlation succeeds. Use a configured local Django environment with REACTIVE_ORIGIN_RPC, REACTIVE_OMNI_RPC, REACTIVE_DESTINATION_RPC set to trusted endpoints.
+Example command (replace every placeholder with actual public values):
+```bash
+python manage.py export_reactive_evidence --settings=realmproof.settings_local \
+ --kind signal --origin ORIGIN_TX --reaction REACTION_TX --destination CALLBACK_TX \
+ --origin-contract ORIGIN_ADDRESS --reaction-contract REACTOR_ADDRESS \
+ --destination-contract DESTINATION_ADDRESS --wallet WATCHED_USER \
+ --minimum 100 --log-index 0 --output /tmp/reactiveproof-public-run.json
+```
+Review the resulting snapshot, verify the deployed contracts and callback provenance independently, then explicitly copy the file to studio/public_execution.json and commit it for publication. Do not use test fixtures or manually invoked callbacks. Public rendering rechecks correlation within archived receipt data; a repository-controlled snapshot is not a live RPC attestation, finality proof or proof of bytecode identity. No private key, RPC URL or password is included. No real run has been exported or published by V5.9.1. No migration or new dependency.
