@@ -6,10 +6,13 @@ from studio.views import health
 from studio.reactive_rules import rules
 from studio.reactive_templates import templates
 from studio.reactive_transfer import transfer_plan
+from studio.reactive_evidence import inspect_execution
 
 from studio.reactive_accounts import account_rules, account_rule
 
 urlpatterns = [
+    path('studio/evidence/', TemplateView.as_view(template_name='reactive/evidence.html'), name='reactive_evidence'),
+    path('studio/api/inspect-execution/', inspect_execution, name='reactive_inspect_execution'),
     path('studio/wallet-watch/', TemplateView.as_view(template_name='reactive/wallet_watch.html'), name='reactive_wallet_watch'),
     path('studio/api/transfer-plan/', transfer_plan, name='reactive_transfer_plan'),
     path('studio/login/', LoginView.as_view(template_name='reactive/login.html', next_page='/studio/'), name='reactive_login'),

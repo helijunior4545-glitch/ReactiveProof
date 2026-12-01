@@ -123,3 +123,28 @@
   });
   exp.addEventListener('click',()=>{if(!report)return;const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='reactiveproof-transfer-plan.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
 })();
+
+(() => {
+  const form=document.querySelector('#receipt-inspector');if(!form)return;
+  const status=document.querySelector('#receipt-status'),rows=document.querySelector('#receipt-rows'),exp=document.querySelector('#receipt-export'),submit=form.querySelector('[type=submit]');
+  let report=null,revision=0;
+  form.addEventListener('input',()=>{revision++;report=null;rows.replaceChildren();exp.disabled=true;status.textContent='Hashes changed';});
+  form.addEventListener('submit',async event=>{
+    event.preventDefault();if(submit.disabled)return;const current=++revision;report=null;exp.disabled=true;submit.disabled=true;rows.replaceChildren();status.textContent='Querying networks…';
+    try{
+      const response=await fetch(form.dataset.url,{method:'POST',body:new FormData(form),credentials:'same-origin'});
+      const data=await response.json();if(current!==revision)return;
+      if(!response.ok)throw Error('Lookup rejected');
+      report=data;status.textContent='Receipt lookup — correlation not verified';
+      for(const receipt of data.receipts){
+        const item=document.createElement('article');item.className='receipt-row';
+        const head=document.createElement('strong');head.textContent=receipt.stage+' / '+receipt.status;
+        const hash=document.createElement('code');hash.textContent=receipt.transaction;
+        const details=document.createElement('p');details.textContent='Chain '+receipt.chain_id+(receipt.block?' · Block '+receipt.block+' · '+receipt.log_count+' logs':'');
+        item.append(head,hash,details);rows.append(item);
+      }
+      exp.disabled=false;
+    }catch{if(current===revision)status.textContent='Lookup failed';}finally{submit.disabled=false;}
+  });
+  exp.addEventListener('click',()=>{if(!report)return;const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='reactiveproof-receipt-lookup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
+})();

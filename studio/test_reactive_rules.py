@@ -53,3 +53,28 @@ class RuleTests(TestCase):
         self.assertEqual(Client(enforce_csrf_checks=True).post(url,form).status_code,403)
         self.assertEqual(self.client.get(url).status_code,405)
         self.assertContains(self.client.get("/studio/wallet-watch/"),"Watch any wallet")
+
+    def test_operator_receipt_console(self):
+        from unittest.mock import patch
+        from django.contrib.auth import get_user_model
+        from django.test import Client
+        url="/studio/api/inspect-execution/"
+        hashes={key:"0x"+str(i)*64 for i,key in enumerate(("origin","reaction","destination"),1)}
+        self.assertEqual(self.client.post(url,hashes).status_code,403)
+        user=get_user_model().objects.create_user(username="receipt-operator",is_staff=True)
+        self.client.force_login(user)
+        with patch.dict("os.environ",{"REACTIVE_ORIGIN_RPC":"","REACTIVE_OMNI_RPC":"","REACTIVE_DESTINATION_RPC":""}):
+            result=self.client.post(url,hashes).json()
+            self.assertFalse(result["correlation_verified"])
+            self.assertEqual([x["status"] for x in result["receipts"]],["not_configured"]*3)
+        self.assertEqual(self.client.post(url,dict(hashes,origin="bad")).status_code,400)
+        csrf_client=Client(enforce_csrf_checks=True)
+        csrf_client.force_login(user)
+        self.assertEqual(csrf_client.post(url,hashes).status_code,403)
+        self.assertContains(self.client.get("/studio/evidence/"),"Inspect receipts")
+        with patch.dict("os.environ",{"REACTIVE_ORIGIN_RPC":"https://rpc.example","REACTIVE_OMNI_RPC":"","REACTIVE_DESTINATION_RPC":""}), patch("studio.reactive_evidence.rpc",side_effect=["0x14a34",{"transactionHash":hashes["origin"],"status":"0x1","blockNumber":"0x10","logs":[]}]):
+            result=self.client.post(url,hashes).json()
+            self.assertEqual(result["receipts"][0]["status"],"success")
+            self.assertFalse(result["correlation_verified"])
+        with patch.dict("os.environ",{"REACTIVE_ORIGIN_RPC":"https://rpc.example","REACTIVE_OMNI_RPC":"","REACTIVE_DESTINATION_RPC":""}), patch("studio.reactive_evidence.rpc",return_value="0x1"):
+            self.assertEqual(self.client.post(url,hashes).json()["receipts"][0]["status"],"rpc_error")
