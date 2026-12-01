@@ -21,6 +21,7 @@ jobs:
       - run: bash -n scripts/deploy-smart-alert.sh scripts/preflight.sh scripts/install-omni-lib.sh
       - run: bash -n scripts/verify-smart-alert.sh
       - run: python3 -m py_compile scripts/verify_receipts.py
+      - run: python3 -m unittest discover -s scripts -p 'test_verify_receipts.py' -v
       - run: forge build
       - run: forge test -vv
   django:
