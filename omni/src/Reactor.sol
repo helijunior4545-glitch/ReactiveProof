@@ -35,8 +35,8 @@ contract Reactor {
     modifier onlySystem { require(msg.sender == SYSTEM, "system only"); _; }
     function react(LogRecord memory log_) external onlySystem {
         require(recipient != address(0));
-        require(log_.chain_id == originChain && log_._contract == origin && log_.topic_0 == SIGNAL);
-        require(log_.topic_1 == uint256(uint160(watchedUser)));
+        if (log_.chain_id != originChain || log_._contract != origin || log_.topic_0 != SIGNAL || log_.op_code != 3 || log_.data.length != 32) return;
+        if (log_.topic_1 != uint256(uint160(watchedUser))) return;
         uint256 value = abi.decode(log_.data, (uint256));
         if (value < threshold) return;
         bytes32 id = keccak256(abi.encode(log_.chain_id, log_._contract, log_.tx_hash, log_.log_index));

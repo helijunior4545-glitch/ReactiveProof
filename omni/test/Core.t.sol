@@ -25,7 +25,7 @@ contract CoreTest {
     function signal(uint256 value) internal view returns (Reactor.LogRecord memory l) {
         l.chain_id=84532; l._contract=address(o); l.topic_0=r.SIGNAL();
         l.topic_1=uint256(uint160(address(this))); l.data=abi.encode(value);
-        l.tx_hash=1; l.log_index=2;
+        l.op_code=3; l.tx_hash=1; l.log_index=2;
     }
     function testThresholdAndReplay() public {
         vm.prank(r.SYSTEM()); r.react(signal(99));
@@ -44,6 +44,14 @@ contract CoreTest {
         vm.prank(PROXY); d.record(address(r),id,address(this),100);
         vm.prank(PROXY); d.record(address(r),id,address(this),200);
         require(d.latestValue(address(this))==100 && d.recorded(id));
+    }
+    function testMalformedSignalIgnored() public {
+        Reactor.LogRecord memory l=signal(100);
+        l.op_code=2;
+        vm.prank(r.SYSTEM()); r.react(l);
+        l.op_code=3; l.data=hex"01";
+        vm.prank(r.SYSTEM()); r.react(l);
+        require(MockSystem(r.SYSTEM()).requests()==0);
     }
     function testOriginSequence() public {
         o.publish(100); o.publish(200); require(o.nonce(address(this))==2);
