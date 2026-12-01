@@ -17,3 +17,17 @@ class ReactiveUITests(SimpleTestCase):
         self.assertContains(response, 'name="csrfmiddlewaretoken"')
         self.assertContains(response, 'data-templates-url="/studio/api/templates/"')
         self.assertContains(response, 'data-rules-url="/studio/api/rules/"')
+
+    def test_unified_workbench(self):
+        response=self.client.get("/")
+        self.assertContains(response,'href="/studio/"')
+        self.assertContains(response,"Open workbench")
+        self.assertNotContains(response,'href="/studio/wallet-watch/"')
+        response=self.client.get("/studio/")
+        for panel in ("build","events","evidence","manage"):
+            self.assertContains(response,'data-wb-panel="'+panel+'"',count=1)
+        self.assertContains(response,'id="wf-form"',count=1)
+        self.assertContains(response,'id="wf-example"',count=1)
+        self.assertContains(response,"Operator sign in")
+        self.assertNotContains(response,'id="event-query"')
+        self.assertNotContains(response,'id="receipt-inspector"')

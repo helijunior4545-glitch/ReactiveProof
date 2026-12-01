@@ -253,5 +253,19 @@
  form.addEventListener('input',dirty);form.addEventListener('submit',e=>{e.preventDefault();run('preview');});
  save.addEventListener('click',()=>run('save'));document.querySelector('#wf-new').addEventListener('click',()=>{if(!busy)load(null);});
  exp.addEventListener('click',()=>{if(!report)return;const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='reactiveproof-workflow.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
+ const example=document.querySelector('#wf-example');if(example)example.addEventListener('click',()=>{if(busy)return;load(null);fields.name.value='Example wallet alert';fields.kind.value='incoming';fields.wallet.value='0x'+'11'.repeat(20);fields.token.value='0x'+'22'.repeat(20);fields.minimum.value='100';fields.sample.value='150';dirty();status.textContent='Fictional example loaded — run preview';});
  update();refresh().catch(()=>{status.textContent='Session drafts unavailable';});
+})();
+
+(() => {
+ const root=document.querySelector('#workbench');if(!root)return;
+ const panels=[...root.querySelectorAll('[data-wb-panel]')],links=[...root.querySelectorAll('.wb-tabs [data-wb-link]')];
+ const hashes={build:'build',events:'events',evidence:'verify',manage:'manage'};
+ function show(){
+  const key=Object.keys(hashes).find(k=>hashes[k]===location.hash.slice(1))||'build';
+  for(const p of panels)p.hidden=p.dataset.wbPanel!==key;
+  for(const l of links){if(l.dataset.wbLink===key)l.setAttribute('aria-current','page');else l.removeAttribute('aria-current');}
+ }
+ root.addEventListener('click',e=>{const a=e.target.closest('[data-wb-link]');if(!a)return;const key=a.dataset.wbLink;if(!hashes[key])return;e.preventDefault();history.replaceState(null,'','#'+hashes[key]);show();});
+ window.addEventListener('hashchange',show);show();
 })();

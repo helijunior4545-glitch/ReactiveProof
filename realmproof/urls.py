@@ -29,6 +29,6 @@ urlpatterns = [
     path('studio/api/rules/', rules, name='reactive_rules'),
     path("admin/", admin.site.urls),
     path("", TemplateView.as_view(template_name="reactive/home.html"), name="reactive_home"),
-    path("studio/", TemplateView.as_view(template_name="reactive/studio.html"), name="reactive_studio"),
+    path("studio/", TemplateView.as_view(template_name="reactive/workbench.html"), name="reactive_studio"),
     path("studio/health/", health, name="reactive_health"),
 ]
