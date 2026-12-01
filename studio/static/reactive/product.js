@@ -135,7 +135,14 @@
       const response=await fetch(form.dataset.url,{method:'POST',body:new FormData(form),credentials:'same-origin'});
       const data=await response.json();if(current!==revision)return;
       if(!response.ok)throw Error('Lookup rejected');
-      report=data;status.textContent='Receipt lookup — correlation not verified';
+      report=data;status.textContent=data.correlation_verified?'Events matched — receipt correlation only':'Receipt lookup — '+data.correlation_status;
+      if(data.correlation){
+        const evidence=document.createElement('article');evidence.className='receipt-row';
+        const heading=document.createElement('strong');heading.textContent='Correlated event';
+        const info=document.createElement('code');info.textContent=data.correlation.event_id;
+        const value=document.createElement('p');value.textContent='Raw amount '+data.correlation.value_raw+' · '+data.correlation.wallet;
+        evidence.append(heading,info,value);rows.append(evidence);
+      }
       for(const receipt of data.receipts){
         const item=document.createElement('article');item.className='receipt-row';
         const head=document.createElement('strong');head.textContent=receipt.stage+' / '+receipt.status;

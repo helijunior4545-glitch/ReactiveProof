@@ -5,6 +5,7 @@ import re
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 from urllib.parse import urlsplit
 from django import forms
+from .reactive_correlation import correlate
 from django.http import JsonResponse
 from django.views.decorators.http import require_POST
 from django.views.decorators.csrf import csrf_protect
@@ -19,6 +20,27 @@ class ReceiptForm(forms.Form):
     origin = forms.RegexField(r"\A0x[0-9a-fA-F]{64}\Z", max_length=66)
     reaction = forms.RegexField(r"\A0x[0-9a-fA-F]{64}\Z", max_length=66)
     destination = forms.RegexField(r"\A0x[0-9a-fA-F]{64}\Z", max_length=66)
+
+    kind = forms.ChoiceField(choices=[("signal","Signal"),("incoming","Incoming ERC-20"),("outgoing","Outgoing ERC-20")],required=False)
+    origin_contract = forms.RegexField(r"\A0x[0-9a-fA-F]{40}\Z",max_length=42,required=False)
+    reaction_contract = forms.RegexField(r"\A0x[0-9a-fA-F]{40}\Z",max_length=42,required=False)
+    destination_contract = forms.RegexField(r"\A0x[0-9a-fA-F]{40}\Z",max_length=42,required=False)
+    wallet = forms.RegexField(r"\A0x[0-9a-fA-F]{40}\Z",max_length=42,required=False)
+    minimum = forms.IntegerField(min_value=0,max_value=2**256-1,required=False)
+    log_index = forms.IntegerField(min_value=0,max_value=2**256-1,required=False)
+
+    def clean(self):
+        data=super().clean()
+        fields=("origin_contract","reaction_contract","destination_contract","wallet","minimum","log_index")
+        if data.get("kind"):
+            for field in fields[:-2]:
+                if not data.get(field) or int(data[field],16)==0:
+                    self.add_error(field,"A nonzero address is required for correlation.")
+            if data.get("minimum") is None:
+                self.add_error("minimum","A threshold is required.")
+        elif any(data.get(field) not in ("",None) for field in fields):
+            self.add_error("kind","Choose an automation kind for correlation.")
+        return data
 
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
@@ -39,7 +61,7 @@ def rpc(url, method, params):
         raise ValueError("Invalid RPC response")
     return payload["result"]
 
-def inspect_receipt(url, chain_id, tx):
+def inspect_receipt(url, chain_id, tx, raw_receipts=None, stage=None):
     if int(rpc(url,"eth_chainId",[]),16)!=chain_id:
         raise ValueError("RPC chain mismatch")
     receipt=rpc(url,"eth_getTransactionReceipt",[tx])
@@ -55,6 +77,8 @@ def inspect_receipt(url, chain_id, tx):
     logs=receipt.get("logs")
     if not isinstance(logs,list):
         raise ValueError("Invalid receipt logs")
+    if raw_receipts is not None:
+        raw_receipts[stage]=receipt
     return {"status":"success" if receipt["status"]=="0x1" else "reverted","transaction":tx,
             "block":str(int(block,16)),"log_count":len(logs)}
 
@@ -67,6 +91,7 @@ def inspect_execution(request):
     if not form.is_valid():
         return JsonResponse({"errors":form.errors.get_json_data()},status=400)
     results=[]
+    raw_receipts={}
     for label, chain_id, key in NETWORKS:
         tx=form.cleaned_data[label].lower()
         url=os.getenv(key,"")
@@ -74,11 +99,22 @@ def inspect_execution(request):
             result={"status":"not_configured","transaction":tx}
         else:
             try:
-                result=inspect_receipt(url,chain_id,tx)
+                result=inspect_receipt(url,chain_id,tx,raw_receipts,label)
             except Exception:
                 # Never expose URLs, credentials or remote error payloads.
                 result={"status":"rpc_error","transaction":tx}
         results.append({"stage":label,"chain_id":chain_id,**result})
-    return JsonResponse({"schema":"reactiveproof.receipt-inspection.v1","mode":"rpc_lookup",
-                         "correlation_verified":False,"receipts":results,
-                         "limitation":"Individual receipt lookup only; no cross-chain correlation, finality or callback authenticity claim."})
+    report={"schema":"reactiveproof.receipt-inspection.v2","mode":"rpc_lookup",
+            "correlation_verified":False,"receipts":results,"correlation_status":"not_requested",
+            "limitation":"Receipt correlation only; no deployed bytecode, finality or callback authenticity claim."}
+    if form.cleaned_data.get("kind"):
+        report["correlation_status"]="incomplete"
+        if all(r["status"]=="success" for r in results):
+            try:
+                report["correlation"]=correlate(raw_receipts,form.cleaned_data)
+            except (ValueError,KeyError,TypeError,OverflowError):
+                report["correlation_status"]="mismatch"
+            else:
+                report["correlation_status"]="matched"
+                report["correlation_verified"]=True
+    return JsonResponse(report)

@@ -78,3 +78,35 @@ class RuleTests(TestCase):
             self.assertFalse(result["correlation_verified"])
         with patch.dict("os.environ",{"REACTIVE_ORIGIN_RPC":"https://rpc.example","REACTIVE_OMNI_RPC":"","REACTIVE_DESTINATION_RPC":""}), patch("studio.reactive_evidence.rpc",return_value="0x1"):
             self.assertEqual(self.client.post(url,hashes).json()["receipts"][0]["status"],"rpc_error")
+
+    def test_correlation_vectors_and_rpc(self):
+        from unittest.mock import patch
+        from django.contrib.auth import get_user_model
+        from studio.reactive_correlation import keccak, topic, word
+        self.assertEqual(keccak(b"").hex(),"c5d2460186f7233c927e7db2dcc703c0e500b653ca82273b7bfad8045d85a470")
+        self.assertEqual(topic("Transfer(address,address,uint256)"),"0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef")
+        user=get_user_model().objects.create_user(username="correlation-operator",is_staff=True)
+        self.client.force_login(user)
+        stages=("origin","reaction","destination")
+        form={s:"0x"+str(i)*64 for i,s in enumerate(stages,1)}
+        form.update({s+"_contract":"0x"+str(i)*40 for i,s in enumerate(stages,1)})
+        form.update(kind="incoming",wallet="0x"+"4"*40,minimum="100")
+        event_id="0x"+keccak(word(84532)+word(int(form["origin_contract"],16))+bytes.fromhex(form["origin"][2:])+word(3)).hex()
+        w="0x"+form["wallet"][2:].zfill(64)
+        sigs=("Transfer(address,address,uint256)","Requested(bytes32,address,uint256)","AlertRecorded(bytes32,address,uint256,uint256)")
+        receipts=[]
+        for i,s in enumerate(stages):
+            topics=[topic(sigs[i]),"0x"+word(5).hex() if i==0 else event_id,w]
+            data="0x"+word(100).hex()+(word(999).hex() if i==2 else "")
+            receipts.append({"status":"0x1","transactionHash":form[s],"blockNumber":"0x10","logs":[{"address":form[s+"_contract"],"topics":topics,"data":data,"logIndex":"0x3"}]})
+        env={k:"https://rpc.example" for k in ("REACTIVE_ORIGIN_RPC","REACTIVE_OMNI_RPC","REACTIVE_DESTINATION_RPC")}
+        def run(data):
+            responses=[item for pair in zip(map(hex,(84532,5318007,1301)),receipts) for item in pair]
+            with patch.dict("os.environ",env),patch("studio.reactive_evidence.rpc",side_effect=responses):
+                return self.client.post("/studio/api/inspect-execution/",data).json()
+        self.assertTrue(run(form)["correlation_verified"])
+        self.assertEqual(run(dict(form,minimum="101"))["correlation_status"],"mismatch")
+        self.assertEqual(run(dict(form,kind="outgoing"))["correlation_status"],"mismatch")
+        self.assertEqual(run(dict(form,log_index="4"))["correlation_status"],"mismatch")
+        receipts[2]["logs"][0]["topics"][1]="0x"+word(9).hex()
+        self.assertFalse(run(form)["correlation_verified"])
