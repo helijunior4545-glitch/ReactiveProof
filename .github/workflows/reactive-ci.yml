@@ -17,6 +17,7 @@ jobs:
       - uses: foundry-rs/foundry-toolchain@v1
         with:
           version: stable
+      - run: bash scripts/install-omni-lib.sh
       - run: forge build
       - run: forge test -vv
   django:
