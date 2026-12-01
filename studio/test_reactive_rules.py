@@ -422,9 +422,9 @@ class RuleTests(TestCase):
                         file.write_text(json.dumps(plan))
                         result=subprocess.run([sys.executable,str(script),str(file)],capture_output=True,text=True,timeout=10)
                         self.assertEqual(result.returncode,0,result.stderr)
-                        data,rest=json.JSONDecoder().raw_decode(result.stdout)
+                        data,end=json.JSONDecoder().raw_decode(result.stdout)
                         self.assertEqual(data,expected)
-                        self.assertIn("Validation only; no transaction sent.",rest)
+                        self.assertEqual(result.stdout[end:].strip(),"Validation only; no transaction sent.")
                         plan["nodes"][0]["chain_id"]=1
                         file.write_text(json.dumps(plan))
                         result=subprocess.run([sys.executable,str(script),str(file)],capture_output=True,text=True,timeout=10)
