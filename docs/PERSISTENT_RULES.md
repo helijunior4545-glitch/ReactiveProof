@@ -1,0 +1,2 @@
+# V3.0.1
+Account-owned persistent draft rules with create/list/read/update/delete and owner-filtered queries. Guest session API remains separate. Migration 0007 adds a threshold constraint. Account API requires Django authentication; login UI, audit history, lifecycle transitions and real deployment remain pending. CI tests local database settings; PostgreSQL validation remains pending. No draft is represented as active.

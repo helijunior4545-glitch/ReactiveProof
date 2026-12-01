@@ -158,3 +158,15 @@ class SourceTestDraft(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["snapshot", "path", "proposal_key"], name="rp_unique_source_draft")]
+
+
+class AutomationRule(models.Model):
+    id = models.UUIDField(primary_key=True, default=uid, editable=False)
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    name = models.CharField(max_length=80)
+    threshold = models.PositiveIntegerField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=Q(threshold__lte=1000000000), name="rp_rule_threshold_max")]

@@ -32,8 +32,9 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install -r requirements.txt
+      - run: python manage.py makemigrations --check --dry-run --settings=realmproof.settings_local
       - run: python manage.py check --settings=realmproof.settings_local
-      - run: python manage.py test studio.test_reactive_ui studio.test_reactive_rules --settings=realmproof.settings_local
+      - run: python manage.py test studio.test_reactive_ui studio.test_reactive_rules studio.test_reactive_accounts --settings=realmproof.settings_local
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
