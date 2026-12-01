@@ -1,0 +1,29 @@
+name: ReactiveProof Testnet Probe
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'omni/scripts/testnet_probe.py'
+      - '.github/workflows/testnet-probe.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  public-rpc:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check public testnet RPCs
+        run: python omni/scripts/testnet_probe.py --output "$RUNNER_TEMP/reactiveproof-testnet.json"
+      - name: Preserve diagnostic
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reactiveproof-testnet-diagnostic
+          path: ${{ runner.temp }}/reactiveproof-testnet.json
+          if-no-files-found: error
+          retention-days: 14
