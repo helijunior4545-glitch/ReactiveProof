@@ -65,20 +65,24 @@ class WorkbenchBrowserTests(StaticLiveServerTestCase):
         expect(page.locator("#wf-status")).to_have_text("Draft saved · Condition not matched")
         expect(page.locator("#wf-drafts .library-item")).to_have_count(1)
         expect(page.locator("#wf-save")).to_be_enabled()
-        with page.expect_response(lambda r:r.url.endswith("/studio/api/workflows/") and r.request.method=="GET") as refreshed:
-            page.reload()
-        self.assertEqual(refreshed.value.status,200)
-        self.assertEqual(len(refreshed.value.json()["drafts"]),1,"Server lost the saved session draft after reload")
+        page.reload()
         expect(page.locator("#wf-drafts .library-item")).to_have_count(1)
+        refreshed=self.context.request.get(self.live_server_url+"/studio/api/workflows/")
+        self.assertEqual(refreshed.status,200)
+        self.assertEqual(len(refreshed.json()["drafts"]),1,"Server lost the saved session draft after reload")
         page.locator("#wf-drafts .library-item").click()
         expect(page.locator('#wf-form [name=minimum]')).to_have_value("151")
         other=self.browser.new_context()
         try:
             isolated=other.new_page()
             isolated.goto(self.live_server_url+"/studio/")
-            with isolated.expect_response(lambda r:r.url.endswith("/studio/api/workflows/") and r.request.method=="GET") as response:
-                isolated.reload()
-            self.assertEqual(response.value.json()["drafts"],[])
+            # Use the independent browser context's cookie jar directly.
+            # A page reload can invalidate an earlier in-flight CDP response body.
+            response=other.request.get(self.live_server_url+"/studio/api/workflows/")
+            self.assertEqual(response.status,200)
+            self.assertEqual(response.json()["drafts"],[])
+            expect(isolated.locator("#wf-drafts .library-item")).to_have_count(0)
+            self.assertEqual(len(self.context.request.get(self.live_server_url+"/studio/api/workflows/").json()["drafts"]),1)
         finally:
             other.close()
         page.once("dialog",lambda dialog:dialog.accept())
