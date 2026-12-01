@@ -1,0 +1,35 @@
+name: ReactiveProof CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  solidity:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: omni
+    steps:
+      - uses: actions/checkout@v4
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: stable
+      - run: forge build
+      - run: forge test -vv
+  django:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - run: python manage.py check --settings=realmproof.settings_local
+      - run: python manage.py test studio.test_reactive_ui --settings=realmproof.settings_local
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check studio/static/reactive/product.js
