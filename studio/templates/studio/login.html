@@ -1,0 +1,6 @@
+{% extends "studio/base.html" %}
+{% block title %}Developer sign in{% endblock %}
+{% block context_label %}PRIVATE WORKSPACE{% endblock %}
+{% block content %}
+<div class="signin-wrap"><div class="eyebrow">PRIVATE WORKSPACE</div><h1>Developer sign in</h1><p class="lede">Access your private projects and evidence.</p><div class="panel signin-panel"><form method="post">{% csrf_token %}{{ form.as_p }}<button class="button primary block-button" type="submit">Sign in →</button></form></div><p class="helper">Evaluating RealmProof? <a href="{% url 'studio:public_demo' %}">Return to Hackathon Demo</a></p></div>
+{% endblock %}

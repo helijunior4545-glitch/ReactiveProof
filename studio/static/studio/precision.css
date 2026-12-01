@@ -1,0 +1,45 @@
+/* Compact panoramic instrument strip. Decorative geometry is not a progress claim. */
+.pi-strip{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) minmax(0,1fr);align-items:stretch;border-block:1px solid #303030;background:linear-gradient(100deg,#080808,#0c0c0c,#080808);min-width:0}
+.pi-strip>div{min-width:0;padding:14px 18px;display:flex;align-items:center;gap:14px}
+.pi-strip>div+div{border-left:1px solid #292929}
+.pi-strip .pi-label{display:block;font-size:10px;letter-spacing:1.2px;text-transform:uppercase;color:#b5b5b5;font-weight:650}
+.pi-strip small{display:block;color:#a4a4a4;font-size:11px;line-height:1.4;margin-top:4px}
+.pi-ring{position:relative;width:86px;height:86px;flex:0 0 86px;display:grid;place-items:center;color:#35ddff;isolation:isolate}
+.pi-ring:before{content:"";position:absolute;inset:0;border-radius:50%;background:repeating-conic-gradient(from 0deg,#35ddff 0deg 1.5deg,transparent 1.5deg 10deg);mask:radial-gradient(transparent 61%,#000 62% 70%,transparent 71%);opacity:.8;transition:transform .5s}
+.pi-ring:after{content:"";position:absolute;inset:11px;border:1px solid #35ddff44;border-radius:50%;z-index:-1;background:#35ddff06}
+.pi-ring strong{font-size:clamp(15px,2vw,27px);font-weight:450;letter-spacing:-.7px;max-width:70px;text-align:center;overflow-wrap:anywhere;line-height:1.05}
+.pi-dial:hover .pi-ring:before{transform:rotate(10deg)}
+.pi-strip .pi-matrix,.pi-strip .pi-measure{display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:5px}
+.pi-outcomes{display:flex;gap:24px;align-items:baseline;flex-wrap:wrap}
+.pi-outcomes>div{display:flex;gap:8px;align-items:baseline}
+.pi-outcomes strong,.pi-measure strong{font-size:24px;font-weight:450;line-height:1.2;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.pi-cells{display:flex;gap:3px;flex-wrap:wrap;max-width:100%;margin-top:4px}
+.pi-cell{width:7px;height:10px;border:1px solid #555;background:#202020;transition:background .2s,box-shadow .2s}
+.pi-cell.pi-passed{background:#42f5a1;border-color:#42f5a1}.pi-cell.pi-failed{background:#ff627e;border-color:#ff627e}
+.pi-wave{display:grid;place-items:center;flex:0 0 48px;width:48px;height:48px;color:#bd85ff;border:1px solid #bd85ff44;background:#bd85ff08;clip-path:polygon(0 0,80% 0,100% 20%,100% 100%,20% 100%,0 80%)}
+.pi-wave svg{width:38px;transition:transform .2s}
+.pi-state:hover .pi-wave svg{transform:scale(1.1)}
+.pi-state strong{display:block;font-size:17px;font-weight:600;line-height:1.3;margin-top:4px;overflow-wrap:anywhere}
+.pi-ruler{height:6px;background:repeating-linear-gradient(90deg,#ff9d5266 0 1px,transparent 1px 8px);margin-top:5px}
+.pi-network{grid-template-columns:1.2fr 1fr 1.2fr 1fr}
+.pi-network .pi-ring strong{font-size:13px}
+.pi-network .pi-measure:last-child strong{font-size:17px}
+@media(max-width:1150px){.pi-strip>div{padding:12px;gap:9px}.pi-ring{width:68px;height:68px;flex-basis:68px}.pi-ring strong{max-width:55px}.pi-outcomes{gap:12px}.pi-wave{width:36px;height:36px;flex-basis:36px}.pi-wave svg{width:29px}}
+@media(max-width:850px){.pi-strip,.pi-network{grid-template-columns:repeat(2,minmax(0,1fr))}.pi-strip>div:nth-child(odd){border-left:0}.pi-strip>div:nth-child(n+3){border-top:1px solid #292929}.pi-strip:not(.pi-network)>div:last-child{grid-column:1/-1}}
+@media(max-width:440px){.pi-strip,.pi-network{grid-template-columns:1fr}.pi-strip>div+div{border-left:0;border-top:1px solid #292929}}
+@media(prefers-reduced-motion:reduce){.pi-strip *,.pi-ring:before{transition:none!important;animation:none!important;transform:none!important}}
+
+/* Shared project and run summaries outside the analytical workspace. */
+.pi-project,.pi-run{margin-bottom:24px;color:var(--text);font-size:13px}
+.pi-project .pi-await{color:#ffc15b;border-color:#ffc15b55;background:#ffc15b0b}
+.pi-run{grid-template-columns:minmax(0,1.35fr) minmax(0,1.2fr) minmax(0,1fr)}
+.pi-run .pi-run-value{font-size:16px;font-weight:600;overflow-wrap:anywhere}
+.pi-run .pi-verdict>div,.pi-state>div,.pi-dial>div:last-child{min-width:0;overflow-wrap:anywhere}
+.pi-run .pi-verdict small{overflow-wrap:anywhere}
+.pi-strip .pi-ring strong{font-variant-numeric:tabular-nums}
+@media(max-width:850px){.pi-run{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:440px){.pi-run{grid-template-columns:1fr}}
+
+/* PM1: keyboard navigation without changing existing layouts. */
+.rp-skip-link { position: fixed; top: 8px; left: 8px; z-index: 9999; transform: translateY(-200%); padding: 12px 16px; background: #f5f5f5; color: #111; border-radius: 4px; }
+.rp-skip-link:focus { transform: none; outline: 3px solid #bd85ff; }

@@ -1,0 +1,14 @@
+{% extends "studio/base.html" %}
+{% load static %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'studio/operational.css' %}"><script defer src="{% static 'studio/operational.js' %}"></script>{% endblock %}
+{% block title %}Universal test engine{% endblock %}
+{% block context_label %}VERIFICATION / UNIVERSAL ENGINE{% endblock %}
+{% block content %}
+<div class="page-heading rp-heading"><span class="factory-icon factory-engine" aria-hidden="true"></span><div><span class="eyebrow">TRUSTED EXECUTION / V4.5</span><h1>Universal test engine</h1><p class="lede">Select a trusted fixture or reproducible specialized campaign. Inspect recorded assertions and execution provenance.</p></div></div>
+<div class="notice">Local Gno fixtures only. Category labels describe test intent, not comprehensive coverage. No tenant source execution or chain verification.</div>
+<section class="panel"><h2>Execution instruments</h2>
+{% for suite in suites %}<div class="scenario-row"><span class="factory-icon factory-reactor" aria-hidden="true"></span><div class="scenario-main"><h3>{{ suite.title }}</h3><p>{{ suite.checks }} planned checks · {{ suite.key }}</p></div>{% if member.role != "viewer" %}<form method="post">{% csrf_token %}<button class="button primary" name="suite" value="{{ suite.key }}">Queue suite →</button></form>{% endif %}</div>{% endfor %}
+</section>
+<div class="rp-monitor-toolbar"><span id="rp-monitor-status" role="status">Automatic refresh every 3 seconds</span><button type="button" class="button secondary" id="rp-monitor-refresh">Refresh</button><button type="button" class="button secondary" id="rp-monitor-pause" aria-pressed="false">Pause updates</button></div><div id="rp-monitor" data-url="{% url 'studio:universal' member.organization.slug %}?fragment=monitor">{% include "studio/universal_monitor.html" %}</div>
+<details class="panel"><summary>Capability registry — 15 categories</summary><table><thead><tr><th>Category</th><th>Bundled fixture support</th></tr></thead><tbody>{% for category in categories %}<tr><td>{{ category.title }}</td><td>{% for suite in category.suites %}{{ suite }}{% if not forloop.last %} · {% endif %}{% empty %}<span class="muted-tag">Planned</span>{% endfor %}</td></tr>{% endfor %}</tbody></table></details>
+{% endblock %}

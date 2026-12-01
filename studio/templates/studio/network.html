@@ -1,0 +1,42 @@
+{% extends "studio/base.html" %}
+{% load static i18n %}
+{% block title %}Network explorer{% endblock %}
+{% block context_label %}EXPLORER / TRANSACTIONS{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'studio/tender-workspace.css' %}">{% endblock %}
+{% block content %}
+<div class="tw">
+<div class="tw-page-title"><div><div class="tw-crumb">NETWORK ANALYTICS <span>/</span> TRANSACTION INSPECTOR</div><h1>Transaction Inspector</h1><p>Investigate Gno block inclusion, transaction receipts and execution context.</p></div><span class="tw-live"><span class="tw-dot"></span> Public RPC · read-only</span></div>
+<div class="tw-rail" aria-label="Inspector navigation"><a href="#tw-overview" class="tw-active">Overview</a><a href="#tw-receipt">Receipt &amp; gas</a><a href="#tw-raw">Raw response</a><a href="#tw-environment">Environment</a></div>
+<section class="pi-strip pi-network" id="tw-overview" aria-label="Network summary"><div class="pi-dial"><div class="pi-ring"><strong>{{ chain_status.chain_id|default:'—' }}</strong></div><div><span class="pi-label">Network</span><small>{% if network == "mainnet" %}Mainnet{% else %}Onyx testnet{% endif %}</small></div></div><div class="pi-measure"><span class="pi-label">Latest block</span><strong>{{ chain_status.height|default:'—' }}</strong><small>Reported height</small><span class="pi-ruler" aria-hidden="true"></span></div><div class="pi-state"><span class="pi-wave" aria-hidden="true"><svg viewBox="0 0 48 32"><path d="M1 16H10L15 6 22 26 29 10 34 16H47" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></span><div><span class="pi-label">Node status</span><strong>{% if chain_status %}{% if chain_status.catching_up %}<span class="tw-warning">Synchronizing</span>{% else %}<span class="tw-positive">Synced</span>{% endif %}{% else %}Unknown{% endif %}</strong><small>RPC reported</small></div></div><div class="pi-measure"><span class="pi-label">Gno toolchain</span><strong>{% if cli_available %}Detected{% else %}<span class="tw-warning">Not detected</span>{% endif %}</strong><small>Local server</small><span class="pi-ruler" aria-hidden="true"></span></div></section>
+<div class="tw-layout">
+<aside class="tw-stack">
+<section class="tw-card"><div class="tw-card-heading"><div><span class="tw-overline">01 / QUERY</span><h2>Transaction parameters</h2></div><span class="tw-mark">⌕</span></div>
+<form method="get" class="tw-form">
+<label for="tw-network">Network <span>Required</span></label><select name="network" id="tw-network"><option value="testnet" {% if network == "testnet" %}selected{% endif %}>Onyx · testnet</option><option value="mainnet" {% if network == "mainnet" %}selected{% endif %}>Gno.land · mainnet</option></select>
+<label for="tw-hash">Transaction hash <span>Hex / Base64</span></label><input id="tw-hash" name="hash" maxlength="66" spellcheck="false" value="{{ digest }}" placeholder="Paste transaction hash">
+<label for="tw-height">Block height <span>Optional when indexed</span></label><input id="tw-height" name="height" maxlength="18" inputmode="numeric" value="{{ height }}" placeholder="e.g. 1408743">
+<p class="tw-help">Supply the height to match raw transaction bytes when transaction indexing is disabled.</p>
+<button class="tw-primary" type="submit">Inspect transaction <span>→</span></button>
+</form></section>
+<section class="tw-card tw-help-card" id="tw-environment"><div class="tw-card-heading"><div><span class="tw-overline">ENVIRONMENT</span><h2>Verification boundaries</h2></div></div>
+<div class="tw-mini-line"><span>Execution mode</span><strong>Read only</strong></div><div class="tw-mini-line"><span>Signing required</span><strong>No</strong></div><div class="tw-mini-line"><span>Consensus verification</span><strong class="tw-warning">Not performed</strong></div><div class="tw-mini-line"><span>Latest block time</span><strong>{{ chain_status.block_time|default:"—" }}</strong></div><p class="tw-help">Public RPC reports are not independent proofs of consensus, deployment approval or package activation.</p></section>
+</aside>
+<div class="tw-stack">
+<section class="tw-card tw-main-card"><div class="tw-card-heading"><div><span class="tw-overline">02 / ANALYZE</span><h2>Transaction overview</h2></div><span class="tw-tag">RPC evidence</span></div>
+{% if error %}<div class="tw-error" role="alert"><strong>Query failed</strong><p>{{ error }}</p></div>{% endif %}
+{% if transaction_json %}
+<div class="tw-result-header"><div><span class="tw-overline">EXECUTION</span><h3>{% if transaction.execution == "passed" %}<span class="tw-positive">Reported success</span>{% elif transaction.execution == "failed" %}<span class="tw-negative">Reported failure</span>{% else %}Status undetermined{% endif %}</h3></div><span class="tw-tag">On-chain RPC report</span></div>
+<div class="tw-verification"><div><span class="tw-icon tw-{% if transaction.inclusion %}good{% else %}neutral{% endif %}">{% if transaction.inclusion %}✓{% else %}?{% endif %}</span><span>Transaction inclusion<small>{% if transaction.inclusion %}Hash matched against block bytes{% else %}Not independently matched{% endif %}</small></span><strong class="{% if transaction.inclusion %}tw-positive{% else %}tw-warning{% endif %}">{% if transaction.inclusion %}Matched{% else %}Unverified{% endif %}</strong></div>
+<div><span class="tw-icon tw-{% if transaction.execution == 'failed' %}bad{% elif transaction.execution == 'passed' %}good{% else %}neutral{% endif %}">{% if transaction.execution == "passed" %}✓{% elif transaction.execution == "failed" %}×{% else %}?{% endif %}</span><span>Receipt execution<small>Node-reported execution outcome</small></span><strong class="{% if transaction.execution == 'passed' %}tw-positive{% elif transaction.execution == 'failed' %}tw-negative{% else %}tw-warning{% endif %}">{{ transaction.execution|default:"Unknown"|capfirst }}</strong></div>
+<div><span class="tw-icon tw-neutral">?</span><span>Package activation<small>Requires separate realm availability query</small></span><strong class="tw-warning">Not verified</strong></div></div>
+<div class="tw-subheading"><h3>Transaction identifiers</h3></div>
+<div class="tw-kv"><div><span>Chain ID</span><strong>{{ transaction.chain_id|default:chain_status.chain_id|default:"—" }}</strong></div><div><span>Block</span><strong>{{ transaction.height|default:"—" }}</strong></div><div><span>Transaction index</span><strong>{{ transaction.index|default_if_none:"—" }}</strong></div><div><span>Size</span><strong>{{ transaction.size_bytes|default:"—" }} bytes</strong></div><div class="tw-kv-full"><span>Hash</span><code>{{ transaction.hash_hex|default:digest }}</code></div></div>
+{% elif not error %}<div class="tw-placeholder"><div class="tw-placeholder-icon">⌘</div><h3>Ready to inspect</h3><p>Choose a network and submit a transaction hash. Receipt, gas and trust boundaries appear here, without obscuring the raw evidence.</p></div>{% endif %}
+</section>
+<section class="tw-card" id="tw-receipt"><div class="tw-card-heading"><div><span class="tw-overline">03 / RECEIPT</span><h2>Gas &amp; execution details</h2></div></div>
+<div class="tw-gas"><div><span>Gas wanted</span><strong>{{ transaction.receipt.GasWanted|default:"—" }}</strong></div><div><span>Gas used</span><strong>{{ transaction.receipt.GasUsed|default:"—" }}</strong></div></div>
+<p class="tw-help">No gas breakdown by function or trace is available from this inspector. These metrics must not be mistaken for a full GnoVM profiler.</p></section>
+{% if transaction_json %}<section class="tw-card" id="tw-raw"><div class="tw-card-heading"><div><span class="tw-overline">04 / EVIDENCE</span><h2>Raw RPC response</h2></div><span class="tw-tag">Unmodified data view</span></div><details class="tw-disclosure"><summary>View transaction JSON <span>⌄</span></summary><pre>{{ transaction_json }}</pre></details></section>{% endif %}
+</div></div>
+</div>
+{% endblock %}

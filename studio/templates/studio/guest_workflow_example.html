@@ -1,0 +1,45 @@
+<div class="lp-workflow-grid lp-panel-example">
+  <div class="lp-deck">
+    <h3><i class="lp-icon lp-file" aria-hidden="true"></i> Scenario</h3>
+    <p data-demo-value="scenarioName">Insufficient balance</p>
+    <dl class="lp-scenario-code">
+      <dt>Initial balance</dt><dd>100</dd>
+      <dt>Transfer amount</dt><dd data-demo-value="amount">150</dd>
+      <dt>Expected outcome</dt><dd data-demo-value="expectedOutcome">Rejected</dd>
+    </dl>
+  </div>
+  <div class="lp-workflow-output" data-workflow-stages>
+    <ol class="lp-stage">
+      <li><button type="button" data-workflow-stage="execute" aria-controls="lp-example-execute" aria-pressed="false"><i class="lp-icon lp-terminal" aria-hidden="true"></i><span><strong>Execute</strong><small>Browser simulation</small></span></button></li>
+      <li><button type="button" data-workflow-stage="observe" aria-controls="lp-example-observe" aria-pressed="false"><i class="lp-icon lp-file" aria-hidden="true"></i><span><strong>Observe</strong><small>Read the result</small></span></button></li>
+      <li><button type="button" data-workflow-stage="compare" aria-controls="lp-example-compare" aria-pressed="true"><i class="lp-icon lp-shield" aria-hidden="true"></i><span><strong>Compare</strong><small>Check expectations</small></span></button></li>
+    </ol>
+    <div class="lp-deck lp-stage-panel" id="lp-example-execute" data-workflow-panel="execute" hidden>
+      <h3>Execution inputs <small data-demo-value="mode">Example</small></h3>
+      <dl class="lp-scenario-code">
+        <dt>Scenario</dt><dd data-demo-value="scenarioName">Insufficient balance</dd>
+        <dt>Call</dt><dd data-demo-value="call">Transfer(100, 150, true)</dd>
+        <dt>Expected outcome</dt><dd data-demo-value="expectedOutcome">Rejected</dd>
+      </dl>
+    </div>
+    <div class="lp-deck lp-stage-panel" id="lp-example-observe" data-workflow-panel="observe" hidden>
+      <h3>Operation result <small data-demo-value="mode">Example</small></h3>
+      <dl class="lp-scenario-code">
+        <dt>Outcome</dt><dd data-demo-value="actualOutcome">Rejected</dd>
+        <dt>Remaining balance</dt><dd data-demo-value="actualBalance">100</dd>
+        <dt>State changed</dt><dd data-demo-value="actualChanged">No</dd>
+      </dl>
+    </div>
+    <div class="lp-deck lp-stage-panel" id="lp-example-compare" data-workflow-panel="compare">
+      <h3>State comparison <small data-demo-value="mode">Example</small></h3>
+      <table class="lp-compare">
+        <thead><tr><th scope="col">Assertion</th><th scope="col">Expected</th><th scope="col" data-demo-value="outputLabel">Sample</th><th scope="col">Result</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Outcome</th><td data-demo-value="expectedOutcome">Rejected</td><td data-demo-value="actualOutcome">Rejected</td><td class="lp-passed" data-demo-match="Outcome">Match</td></tr>
+          <tr><th scope="row">Remaining balance</th><td data-demo-value="expectedBalance">100</td><td data-demo-value="actualBalance">100</td><td class="lp-passed" data-demo-match="Balance">Match</td></tr>
+          <tr><th scope="row">State changed</th><td data-demo-value="expectedChanged">No</td><td data-demo-value="actualChanged">No</td><td class="lp-passed" data-demo-match="Changed">Match</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>

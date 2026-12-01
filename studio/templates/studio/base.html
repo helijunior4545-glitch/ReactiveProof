@@ -1,0 +1,77 @@
+{% load static i18n react_frontend studio_navigation %}
+<!doctype html>
+<html lang="en">
+<head>
+  {% include "studio/favicon.html" %}
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#000000">
+  <title>{% block title %}Console{% endblock %} · RealmProof</title>
+  <link href="{% static 'studio/tokens.css' %}" rel="stylesheet">
+  <link href="{% static 'studio/app.css' %}" rel="stylesheet">
+  <script src="{% static 'studio/console.js' %}" defer></script>
+  <script src="{% static 'studio/interactions.js' %}" defer></script>
+  <link href="{% static 'studio/objects.css' %}" rel="stylesheet">
+  {% block extra_head %}{% endblock %}
+  <link href="{% static 'studio/chromatic.css' %}" rel="stylesheet">
+  <link href="{% static 'studio/factory.css' %}" rel="stylesheet">
+  <link href="{% static 'studio/precision.css' %}" rel="stylesheet">
+  <link href="{% static 'studio/design-system.css' %}" rel="stylesheet">
+  {% react_frontend_available as react_ready %}{% if react_ready %}<script type="module" src="{% static 'studio/react/landing.js' %}"></script>{% endif %}
+  <link rel="stylesheet" href="{% static 'studio/react-shell.css' %}">
+</head>
+<body>
+  <a class="rp-skip-link" href="#main-content">Skip to main content</a>
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Main navigation">
+      <a class="brand" href="{% url 'studio:public_demo' %}" aria-label="RealmProof home">
+        <span class="brand-icon">{% include "studio/brand_mark.html" %}</span>
+        <span class="brand-name">realm<span>proof</span><small>CONSOLE</small></span>
+      </a>
+      <div class="nav-group-label">PLATFORM</div>
+      <a class="nav-link chroma-amber" {% if request.resolver_match.url_name == 'public_demo' %}aria-current="page"{% endif %} href="{% url 'studio:public_demo' %}"><span class="factory-icon factory-assembly" aria-hidden="true"></span> Home</a>
+      {% if user.is_authenticated %}<a class="nav-link chroma-pink" {% if request.resolver_match.url_name == 'reference_demo' %}aria-current="page"{% endif %} href="{% url 'studio:reference_demo' %}"><span class="factory-icon factory-scanner" aria-hidden="true"></span> Reference demo</a>{% endif %}
+      
+      {% if user.is_authenticated %}<a class="nav-link chroma-violet" {% if request.resolver_match.url_name == 'dashboard' %}aria-current="page"{% endif %} href="{% url 'studio:dashboard' %}"><span class="factory-icon factory-reactor" aria-hidden="true"></span> My workspaces</a>{% endif %}
+      {% workbench_url as test_workbench %}
+      {% if test_workbench %}
+      <a class="nav-link chroma-cyan" {% if request.resolver_match.url_name == 'workbench' %}aria-current="page"{% endif %} href="{{ test_workbench }}"><span class="factory-icon factory-engine" aria-hidden="true"></span> Test Workbench</a>
+      {% endif %}
+      {% if member %}
+      <div class="nav-group-label nav-group-gap">WORKSPACE / {{ member.organization.name|truncatechars:16 }}</div>
+      <a class="nav-link chroma-green" {% if request.resolver_match.url_name == 'organization' %}aria-current="page"{% endif %} href="{% url 'studio:organization' member.organization.slug %}"><span class="factory-icon factory-vault" aria-hidden="true"></span> {{ member.organization.name|truncatechars:19 }}</a>
+      <div class="nav-group-label nav-group-gap">VERIFICATION TOOLS</div>
+      <a class="nav-link chroma-cyan" {% if request.resolver_match.url_name == 'network' %}aria-current="page"{% endif %} href="{% url 'studio:network' member.organization.slug %}"><span class="factory-icon factory-network" aria-hidden="true"></span> Network explorer</a>
+      <a class="nav-link chroma-violet" {% if request.resolver_match.url_name == 'ledger_lab' %}aria-current="page"{% endif %} href="{% url 'studio:ledger_lab' member.organization.slug %}"><span class="factory-icon factory-engine" aria-hidden="true"></span> Ledger validation lab</a>
+      <a class="nav-link chroma-orange" {% if request.resolver_match.url_name == 'native_catalog' %}aria-current="page"{% endif %} href="{% url 'studio:native_catalog' member.organization.slug %}"><span class="factory-icon factory-archive" aria-hidden="true"></span> Native test catalog</a>
+      <a class="nav-link chroma-violet" {% if request.resolver_match.url_name == 'universal' %}aria-current="page"{% endif %} href="{% url 'studio:universal' member.organization.slug %}"><span class="factory-icon factory-engine" aria-hidden="true"></span> Universal test engine</a>
+      {% endif %}
+      <div class="sidebar-bottom">
+        <div class="sidebar-meta"><span class="status-dot rp-neutral-dot" aria-hidden="true"></span> REALMPROOF STUDIO </div>
+        <div class="sidebar-note">Independent developer tooling for the Gno.land ecosystem.</div>
+        {% if user.is_authenticated %}
+          <div class="account-box"><span class="avatar">{{ user.username|slice:":1"|upper }}</span><span class="account-name">{% if request.session.realmproof_guest %}Guest session{% else %}{{ user.username }}{% endif %}</span></div>
+          <form action="{% url 'logout' %}" method="post">{% csrf_token %}<button class="nav-link logout" type="submit">↪ &nbsp; {% if request.session.realmproof_guest %}End session{% else %}Sign out{% endif %}</button></form>
+        {% endif %}
+      </div>
+    </aside>
+    <div class="main-shell">
+      <header class="topbar">
+        <div class="topbar-location"><span class="topbar-prefix">REALMPROOF</span><span class="topbar-slash">/</span> {% block context_label %}CONSOLE{% endblock %}</div>
+        <div class="topbar-right"><span id="rp-react-shell"></span>
+          <span class="connection"><span class="status-dot rp-neutral-dot" aria-hidden="true"></span> Verification console</span>
+          <span class="topbar-divider"></span>
+          <span class="topbar-security">Independent tooling</span>
+          {% block topbar_action %}{% endblock %}
+        </div>
+      </header>
+      <main class="content" id="main-content" tabindex="-1">
+        {% for message in messages %}<div class="notice" role="status">{{ message }}</div>{% endfor %}
+        {% block content %}{% endblock %}
+      </main>
+      <footer class="footer">RealmProof · Intent first. Evidence always. <span>Not affiliated with Gno.land</span></footer>
+    </div>
+  </div>
+</body>
+</html>

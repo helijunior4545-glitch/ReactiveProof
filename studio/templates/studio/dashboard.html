@@ -1,0 +1,40 @@
+{% extends "studio/base.html" %}
+{% block title %}Overview{% endblock %}
+{% block context_label %}OVERVIEW{% endblock %}
+{% block content %}
+<div class="page-heading rp-heading"><span class="rp-object rp-cube" aria-hidden="true"><i></i><b></b><em></em></span>
+  <div><div class="eyebrow"><span class="eyebrow-line"></span> CONTROL CENTER</div>
+    <h1>Build confidence in every contract.</h1>
+    <p class="lede">Define intent, compare evidence, and investigate results without losing technical depth.</p>
+  </div>
+  <span class="outline-chip">01 / WORKSPACES</span>
+</div>
+<div class="overview-callout">
+  <span class="callout-icon"><span class="rp-object rp-stack" aria-hidden="true"><i></i><b></b><em></em></span></span>
+  <div><strong>Intent-driven testing</strong><p>Start with the behavior you expect. The console keeps verdicts separate from execution results.</p></div>
+  <span class="chip subtle">No chain connected</span>
+</div>
+{% if request.session.realmproof_guest %}<div class="notice">Guest workspace: no registration required. Keep this browser session to retain access. Export your results before ending the session.</div>{% endif %}
+<div class="section-heading"><div><span class="eyebrow">YOUR ORGANIZATIONS</span><h2>Workspaces <span class="count-chip">{{ memberships|length }}</span></h2></div></div>
+<div class="workspace-grid">
+  {% for membership in memberships %}
+    <a class="workspace-tile" href="{% url 'studio:organization' membership.organization.slug %}">
+      <span class="workspace-tile-icon"><span class="rp-object rp-vault" aria-hidden="true"><i></i><b></b><em></em></span></span>
+      <span class="workspace-tile-content"><strong>{{ membership.organization.name }}</strong><small>{{ membership.get_role_display }} access · Isolated workspace</small></span>
+      <span class="tile-arrow">↗</span>
+    </a>
+  {% empty %}
+    <div class="empty-state"><span class="empty-icon">⬡</span><h3>No workspaces yet</h3><p>Create an organization to start building reproducible scenarios.</p></div>
+  {% endfor %}
+</div>
+{% if user.username != "hackathon_demo_public" and not request.session.realmproof_guest %}<details class="panel create-workspace"><summary class="disclosure-title">Create a private workspace</summary><section aria-labelledby="workspace-heading">
+  <div class="panel-head"><div><span class="eyebrow">GET STARTED</span><h2 id="workspace-heading">New workspace</h2></div><span class="muted-tag">STEP 01</span></div>
+  <p class="helper">Keep projects, testing data, and members separated by organization.</p>
+  <form method="post" action="{% url 'studio:create_organization' %}" class="inline-create">
+    {% csrf_token %}
+    <label>Organization name<input name="name" maxlength="120" required placeholder="e.g. Verification Labs"></label>
+    <label>Workspace slug<input name="slug" maxlength="50" pattern="[a-z0-9_-]+" required placeholder="verification-labs"></label>
+    <button class="button primary" type="submit">Create workspace <span aria-hidden="true">→</span></button>
+  </form>
+</section></details>{% endif %}
+{% endblock %}

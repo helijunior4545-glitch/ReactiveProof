@@ -1,0 +1,32 @@
+{% extends "studio/base.html" %}
+{% load static %}
+{% block title %}Native test catalog{% endblock %}
+{% block context_label %}TEST STUDIO / NATIVE COVERAGE{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'studio/tender-workspace.css' %}">{% endblock %}
+{% block content %}
+<div class="tw">
+<div class="tw-page-title"><div><div class="tw-crumb">TEST STUDIO <span>/</span> UPSTREAM SUITES</div><h1>Native Test Catalog</h1><p>Searchable inventory of installed Gno test suites, grouped by runtime and source area.</p></div><a class="tw-outline" href="{% url 'studio:ledger_lab' member.organization.slug %}">Open validation lab →</a></div>
+<div class="tw-rail"><a class="tw-active" href="#tw-catalog-overview">Overview</a><a href="#tw-test-results">Tests &amp; functions</a><a href="#tw-catalog-source">Source provenance</a></div>
+<section class="pi-strip pi-catalog" id="tw-catalog-overview" aria-label="Native inventory summary"><div class="pi-dial"><div class="pi-ring"><strong>{{ metrics.tests }}</strong></div><div><span class="pi-label">Discovered checks</span><small>Not executed</small></div></div><div class="pi-matrix"><span class="pi-label">Source inventory</span><div class="pi-outcomes"><div><strong>{{ metrics.packages }}</strong><small>Packages</small></div><div><strong>{{ metrics.files }}</strong><small>Source files</small></div></div><span class="pi-ruler" aria-hidden="true"></span></div><div class="pi-state"><span class="pi-wave" aria-hidden="true"><svg viewBox="0 0 48 32"><path d="M1 16H10L15 6 22 26 29 10 34 16H47" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></span><div><span class="pi-label">Verified results</span><strong><span class="tw-warning">None</span></strong><small>Inventory only</small></div></div></section>
+<div class="tw-layout tw-layout-catalog">
+<aside class="tw-stack">
+<section class="tw-card"><div class="tw-card-heading"><div><span class="tw-overline">01 / FILTERS</span><h2>Refine test inventory</h2></div></div>
+<form class="tw-form" method="get" action="">
+<label for="tw-q">Name or source path</label><input id="tw-q" type="search" maxlength="150" name="q" value="{{ query }}" placeholder="Search test names, files...">
+<label for="tw-kind">Runtime</label><select id="tw-kind" name="kind"><option value="">All runtimes</option><option value="gno" {% if kind == 'gno' %}selected{% endif %}>Gno package test</option><option value="go" {% if kind == 'go' %}selected{% endif %}>Go host test</option><option value="filetest" {% if kind == 'filetest' %}selected{% endif %}>GnoVM filetest</option></select>
+<label for="tw-scope">Source area</label><select id="tw-scope" name="scope"><option value="">All source areas</option>{% for entry in scopes %}<option value="{{ entry }}" {% if entry == scope %}selected{% endif %}>{{ entry }}</option>{% endfor %}</select>
+<button type="submit" class="tw-primary">Apply filters <span>→</span></button></form></section>
+<section class="tw-card"><div class="tw-card-heading"><div><span class="tw-overline">02 / RUNTIMES</span><h2>Discovery breakdown</h2></div></div>
+{% for runtime, count in metrics.kinds.items %}<div class="tw-mini-line"><span>{{ runtime }}</span><strong>{{ count }}</strong></div>{% empty %}<p class="tw-help">No installed Gno source detected. Set GNOROOT on the application server.</p>{% endfor %}
+<div class="tw-notice">Runtime categories have different execution requirements. Discovery does not authorize executing upstream code inside the Django web process.</div></section>
+</aside>
+<div class="tw-stack">
+<section class="tw-card tw-table-card" id="tw-test-results"><div class="tw-card-heading"><div><span class="tw-overline">03 / DISCOVERED TESTS</span><h2>Reference test inventory <span class="tw-count">{{ filtered_count }}</span></h2><p>40 results per page · definitions only</p></div><span class="tw-tag">Not executed</span></div>
+{% if truncated %}<div class="tw-notice">Results capped at 20,000 discovered entries.</div>{% endif %}
+<div class="tw-table-scroll"><table class="tw-table"><thead><tr><th>Test / function</th><th>Source package</th><th>Runtime</th><th>Status</th></tr></thead><tbody>
+{% for item in page %}<tr><td><strong>{{ item.name }}</strong><small>{{ item.file }}</small></td><td><span class="tw-truncate">{{ item.package }}</span></td><td><span class="tw-code-tag">{{ item.kind }}</span></td><td><span class="tw-unexecuted">● Not run</span></td></tr>{% empty %}<tr><td colspan="4" class="tw-table-empty">No matching tests. Broaden the filters or install the official Gno source on the server.</td></tr>{% endfor %}
+</tbody></table></div>
+<div class="tw-pagination">{% if page.has_previous %}<a href="?{{ params }}&amp;page={{ page.previous_page_number }}">← Previous</a>{% else %}<span></span>{% endif %}<span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>{% if page.has_next %}<a href="?{{ params }}&amp;page={{ page.next_page_number }}">Next →</a>{% endif %}</div></section>
+<section class="tw-card" id="tw-catalog-source"><div class="tw-card-heading"><div><span class="tw-overline">04 / PROVENANCE</span><h2>Source and trust</h2></div></div><div class="tw-mini-line"><span>Upstream</span><strong><a href="https://github.com/gnolang/gno" rel="noopener noreferrer">gnolang/gno ↗</a></strong></div><div class="tw-mini-line"><span>Source location</span><strong>Administrator-managed GNOROOT</strong></div><div class="tw-mini-line"><span>Test success claims</span><strong class="tw-warning">None</strong></div><p class="tw-help">The scanner uses heuristics, not compiler-proven coverage. Upstream files are not redistributed or executed by this catalog.</p></section>
+</div></div></div>
+{% endblock %}

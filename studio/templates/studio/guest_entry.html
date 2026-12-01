@@ -1,0 +1,165 @@
+{% load static react_frontend %}
+<!doctype html>
+<html lang="en">
+<head>
+  {% include "studio/favicon.html" %}
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b0d13">
+  <meta name="description" content="Run Gno scenarios and inspect the evidence behind every verdict.">
+  <title>RealmProof · Gno verification studio</title>
+  <link rel="stylesheet" href="{% static 'studio/tokens.css' %}">
+  <link rel="stylesheet" href="{% static 'studio/guest-landing.css' %}">
+  <script defer src="{% static 'studio/interactions.js' %}"></script>
+  <script defer src="{% static 'studio/guest-example.js' %}"></script>
+  {% react_frontend_available as react_ready %}
+  {% if react_ready %}<script type="module" src="{% static 'studio/react/landing.js' %}"></script>{% endif %}
+</head>
+<body class="lp" id="top">
+  <a class="lp-skip" href="#main-content">Skip to main content</a>
+  <header class="lp-header">
+    <div class="lp-wrap lp-header-inner">
+      <a href="#top" class="lp-brand">{% include "studio/brand_mark.html" %} RealmProof</a>
+      <nav aria-label="Main navigation">
+        <a href="#workflow">Workflow</a>
+        <a href="https://github.com/helijunior4545-glitch/RealmProof">GitHub <i class="lp-icon lp-out" aria-hidden="true"></i></a>
+      </nav>
+      <div class="lp-header-action">{% include "studio/landing_action.html" %}</div>
+    </div>
+  </header>
+  <main id="main-content" tabindex="-1">
+    <section class="lp-hero" aria-labelledby="hero-title">
+      <div class="lp-hero-network" aria-hidden="true">
+        <i></i><i></i><i></i><i></i>
+      </div>
+      <div class="lp-wrap lp-hero-grid">
+        <div class="lp-lead">
+          {% for message in messages %}<p class="lp-message" role="status">{{ message }}</p>{% endfor %}
+          <h1 id="hero-title"><span>Run the test.</span> <span>Read the evidence.</span></h1>
+          <p>Run Gno scenarios and inspect the evidence behind every verdict.</p>
+          <div class="lp-actions">
+            {% include "studio/landing_action.html" %}
+            {% if isolated_guest and not user.is_authenticated %}<span>No account required</span>{% endif %}
+          </div>
+        </div>
+        <section class="lp-console" aria-labelledby="lp-console-title">
+          <div class="lp-console-head"><i class="lp-icon lp-terminal" aria-hidden="true"></i><h2 id="lp-console-title">Transfer lab</h2><span><b aria-hidden="true"></b> Local Gno</span></div>
+          <div id="lp-demo-runner" data-endpoint="{% url 'studio:guest_preview' %}" data-enabled="{{ isolated_guest|yesno:'true,false' }}" data-selected="{{ selected_case.id }}">
+            {% include "studio/guest_demo_cards.html" %}
+          </div>
+          {{ preview_result|json_script:"lp-initial-result" }}
+          {{ preview_error|json_script:"lp-initial-error" }}
+          {{ preview_cases|json_script:"lp-scenarios" }}
+        </section>
+      </div>
+    </section>
+    <section id="workflow" class="lp-wrap lp-workflow" aria-labelledby="workflow-title">
+      <h2 id="workflow-title">From scenario to evidence</h2>
+      <p class="lp-section-copy">Choose a Gno scenario, execute it, and compare the contract’s response with the behavior you expect.</p>
+      <form class="lp-demo-controls" id="lp-browser-demo" hidden>
+        <div class="lp-demo-intro">
+          <i class="lp-icon lp-terminal" aria-hidden="true"></i>
+          <div><h3>Try a transfer</h3><p>Browser simulation · Editing the amount keeps the scenario’s original expectations.</p></div>
+        </div>
+        <label>Scenario
+          <select name="scenario">
+            <option value="insufficient">Insufficient balance</option>
+            <option value="valid">Valid transfer</option>
+            <option value="exact">Exact balance</option>
+            <option value="permission">Unauthorized transfer</option>
+          </select>
+        </label>
+        <label>Transfer amount
+          <input name="amount" type="number" min="0" max="1000000000000" step="1" value="150" required>
+        </label>
+        <button class="lp-action" type="submit">Run simulation <i class="lp-icon lp-arrow" aria-hidden="true"></i></button>
+      </form>
+      <p class="lp-simulation-status" id="lp-simulation-status" role="status" hidden></p>
+      <div class="lp-examples">
+        {% include "studio/guest_workflow_example.html" %}
+        <div class="lp-live-panel" id="lp-workflow-live"></div>
+      </div>
+    </section>
+    <section class="lp-evidence" aria-labelledby="evidence-title">
+      <div class="lp-wrap lp-evidence-grid">
+        <div>
+          <h2 id="evidence-title">A verdict you can <em>explain.</em></h2>
+          <p>When a transfer exceeds the balance, the contract should reject it and leave the balance intact. The test passes when both expectations match.</p>
+        </div>
+        <div class="lp-examples">
+          {% include "studio/guest_report_example.html" %}
+          <div class="lp-live-panel" id="lp-report-live"></div>
+        </div>
+      </div>
+    </section>
+    <section class="lp-invite" aria-labelledby="invite-title">
+      <div class="lp-wrap">
+        <div class="lp-deck lp-invite-panel">
+          <h2 id="invite-title">Try the transfer lab.</h2>
+          <p>Open a prepared project to run more scenarios and review your results.</p>
+          {% include "studio/landing_action.html" %}
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer class="lp-site-footer">
+    <div class="lp-wrap">
+      <div class="lp-footer-intro">
+        <div>
+          <a href="#top" class="lp-brand">{% include "studio/brand_mark.html" %} RealmProof</a>
+          <p>Define contract behavior, run Gno scenarios, and inspect the evidence behind every verdict.</p>
+        </div>
+        {% include "studio/landing_action.html" %}
+      </div>
+      <dl class="lp-footer-capabilities" aria-label="RealmProof capabilities">
+        <div>
+          <i class="lp-icon lp-terminal" aria-hidden="true"></i>
+          <dt>Execution</dt>
+          <dd>Run bundled transfer scenarios with local Gno, or try a browser simulation with editable inputs.</dd>
+        </div>
+        <div>
+          <i class="lp-icon lp-shield" aria-hidden="true"></i>
+          <dt>Verification</dt>
+          <dd>Compare the outcome, remaining balance, and state changes against explicit assertions.</dd>
+        </div>
+        <div>
+          <i class="lp-icon lp-file" aria-hidden="true"></i>
+          <dt>Evidence</dt>
+          <dd>Inspect execution duration and SHA-256 fingerprints for the source and test harness.</dd>
+        </div>
+      </dl>
+      <div class="lp-footer-grid">
+        <nav aria-label="Footer product links">
+          <h2>Explore the product</h2>
+          <a href="#lp-console-title">Local Gno console</a>
+          <a href="#workflow">Interactive simulation</a>
+          <a href="#evidence-title">Execution reports</a>
+        </nav>
+        <nav aria-label="Footer developer links">
+          <h2>Build with RealmProof</h2>
+          <a href="https://github.com/helijunior4545-glitch/RealmProof/blob/main/docs/GETTING_STARTED.md">Getting started <i class="lp-icon lp-out" aria-hidden="true"></i></a>
+          <a href="https://github.com/helijunior4545-glitch/RealmProof/blob/main/docs/LOCAL_EXECUTION.md">Local execution <i class="lp-icon lp-out" aria-hidden="true"></i></a>
+          <a href="https://github.com/helijunior4545-glitch/RealmProof/blob/main/docs/ARCHITECTURE.md">Architecture <i class="lp-icon lp-out" aria-hidden="true"></i></a>
+        </nav>
+        <nav aria-label="Footer methodology links">
+          <h2>Verification guides</h2>
+          <a href="https://github.com/helijunior4545-glitch/RealmProof/blob/main/docs/CONSOLE_WORKFLOW.md">Console workflow <i class="lp-icon lp-out" aria-hidden="true"></i></a>
+          <a href="https://github.com/helijunior4545-glitch/RealmProof/blob/main/docs/SOURCE_DISCOVERY.md">Source discovery <i class="lp-icon lp-out" aria-hidden="true"></i></a>
+          <a href="https://github.com/helijunior4545-glitch/RealmProof/blob/main/docs/GUEST_ISOLATION.md">Guest isolation <i class="lp-icon lp-out" aria-hidden="true"></i></a>
+        </nav>
+        <nav aria-label="Footer resource links">
+          <h2>Project and ecosystem</h2>
+          <a href="https://github.com/helijunior4545-glitch/RealmProof">GitHub <i class="lp-icon lp-out" aria-hidden="true"></i></a>
+          <a href="https://github.com/helijunior4545-glitch/RealmProof/issues">Report an issue <i class="lp-icon lp-out" aria-hidden="true"></i></a>
+          <a href="https://docs.gno.land/">Gno documentation <i class="lp-icon lp-out" aria-hidden="true"></i></a>
+          <a href="https://github.com/helijunior4545-glitch/RealmProof/blob/main/LICENSE">MIT license <i class="lp-icon lp-out" aria-hidden="true"></i></a>
+        </nav>
+      </div>
+      <div class="lp-footer-bottom">
+        <p><strong>Independent tooling for Gno.land.</strong> The public transfer lab runs locally and submits no chain transactions.</p>
+        <a href="#top">Back to top ↑</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
