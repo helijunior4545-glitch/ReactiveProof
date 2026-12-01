@@ -85,7 +85,8 @@ class WorkbenchBrowserTests(StaticLiveServerTestCase):
         try:
             isolated=other.new_page()
             isolated.goto(self.live_server_url+"/studio/")
-            expect(isolated.locator("#wf-drafts[data-state=ready]")).to_be_visible()
+            # An empty draft container has zero height. Assert readiness, not geometry.
+            expect(isolated.locator("#wf-drafts")).to_have_attribute("data-state","ready")
             self.assertEqual(self.session_drafts(isolated),[])
             expect(isolated.locator("#wf-drafts .library-item")).to_have_count(0)
             self.assertEqual(len(self.session_drafts(page)),1)

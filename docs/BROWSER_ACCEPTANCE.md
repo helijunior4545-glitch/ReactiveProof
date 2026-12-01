@@ -12,3 +12,6 @@ Run 46742299377 passed Django, Solidity, mobile and operator tests. The guest te
 
 ## V5.9.3-pre.5 — Browser-owned session checks
 Run 46746551590 passed 29 Django, 17 script and 9 Solidity tests; mobile and operator browser tests passed. Guest test displayed one saved draft after reload, but the auxiliary APIRequestContext returned zero. This discrepancy does not establish a server-side session loss or its root cause. Use page-owned same-origin fetch with normal browser cookie handling, preserve independent context and reload checks, and verify deletion through the API. Mark draft-list loading/ready/error and discard out-of-order refresh results. No tests skipped, no retries, no security bypass. Revalidate CI before claiming the regression fixed.
+
+## V5.9.3-pre.6 — Empty-session readiness assertion
+Run 46747115613 passed the saved-draft reload and page-owned API persistence assertions. The next assertion incorrectly required an empty zero-height draft container to be visible. The log explicitly shows the element present with data-state=ready. Assert the ready attribute instead, preserving the following independent-session API and empty-list checks, original-session persistence and deletion verification. No runtime changes, no skipped tests. Full CI remains required.
