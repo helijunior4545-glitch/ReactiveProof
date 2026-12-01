@@ -1,0 +1,2 @@
+# V3.0-pre — Rule drafts
+GET and form-encoded POST /studio/api/rules/ list and create Smart Alert drafts. Django sessions isolate drafts by browser session; maximum 20 drafts, validated names and integer thresholds, CSRF protection. No user-account persistence, database rule model, deployment, activation or UI integration yet. Rules are always draft, never live. Session expiry or loss can remove access. Next: durable account-owned rules and visual integration.
