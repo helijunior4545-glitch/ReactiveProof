@@ -8,10 +8,13 @@ from studio.reactive_templates import templates
 from studio.reactive_transfer import transfer_plan
 from studio.reactive_evidence import inspect_execution
 from studio.reactive_events import query_events
+from studio.reactive_workflows import workflow_plans
 
 from studio.reactive_accounts import account_rules, account_rule
 
 urlpatterns = [
+    path('studio/designer/', TemplateView.as_view(template_name='reactive/designer.html'), name='reactive_designer'),
+    path('studio/api/workflows/', workflow_plans, name='reactive_workflow_plans'),
     path('studio/events/', TemplateView.as_view(template_name='reactive/events.html'), name='reactive_events'),
     path('studio/api/events/', query_events, name='reactive_query_events'),
     path('studio/evidence/', TemplateView.as_view(template_name='reactive/evidence.html'), name='reactive_evidence'),

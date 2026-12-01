@@ -149,3 +149,37 @@ class RuleTests(TestCase):
         csrf_client=Client(enforce_csrf_checks=True)
         csrf_client.force_login(user)
         self.assertEqual(csrf_client.post(url,form).status_code,403)
+
+    def test_visual_workflow_preview_and_session_drafts(self):
+        url=reverse("reactive_workflow_plans")
+        form={"name":"Wallet alert","kind":"incoming","wallet":"0x"+"1"*40,"token":"0x"+"2"*40,"minimum":str(2**256-1),"sample":str(2**256-1)}
+        preview=self.client.post(url,form).json()
+        self.assertTrue(preview["preview"]["matched"])
+        self.assertFalse(preview["live"])
+        self.assertEqual(preview["deployment"]["environment"]["THRESHOLD"],form["minimum"])
+        self.assertEqual(preview["deployment"]["environment"]["TRANSFER_DIRECTION"],"incoming")
+        self.assertEqual(preview["edges"],[["trigger","condition"],["condition","action"]])
+        self.assertEqual(self.client.get(url).json()["drafts"],[])
+        self.assertFalse(self.client.post(url,dict(form,sample="0")).json()["preview"]["matched"])
+        saved=self.client.post(url,dict(form,action="save"))
+        self.assertEqual(saved.status_code,201)
+        draft_id=saved.json()["id"]
+        self.assertEqual(Client().get(url).json()["drafts"],[])
+        self.assertEqual(Client().post(url,dict(form,action="delete",id=draft_id)).status_code,404)
+        self.assertEqual(self.client.post(url,dict(form,action="save",id=draft_id,name="Updated")).status_code,200)
+        self.assertEqual(self.client.get(url).json()["drafts"][0]["plan"]["name"],"Updated")
+        self.assertEqual(self.client.post(url,{"action":"delete","id":draft_id}).status_code,200)
+        self.assertEqual(self.client.get(url).json()["drafts"],[])
+        for patch in ({"minimum":str(2**256)},{"minimum":"1.0"},{"minimum":"1e3"},{"wallet":"0x"+"0"*40},{"token":""},{"kind":"arbitrary"}):
+            self.assertEqual(self.client.post(url,dict(form,**patch)).status_code,400)
+        signal=self.client.post(url,dict(form,kind="signal",token="")).json()
+        self.assertNotIn("TOKEN_ADDRESS",signal["deployment"]["environment"])
+        self.assertEqual(signal["deployment"]["environment"]["AUTOMATION_KIND"],"signal")
+        self.assertEqual(Client(enforce_csrf_checks=True).post(url,form).status_code,403)
+        self.assertContains(self.client.get("/studio/designer/"),"Workflow designer")
+    def test_visual_workflow_draft_limit(self):
+        url=reverse("reactive_workflow_plans")
+        form={"name":"Signal","kind":"signal","wallet":"0x"+"1"*40,"minimum":"0","sample":"0","action":"save"}
+        for i in range(20):
+            self.assertEqual(self.client.post(url,form).status_code,201)
+        self.assertEqual(self.client.post(url,form).status_code,409)

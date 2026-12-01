@@ -186,3 +186,72 @@
  older.addEventListener('click',()=>{if(report&&report.next_end_block!==null){form.elements.end_block.value=report.next_end_block;run();}});
  exp.addEventListener('click',()=>{if(!report)return;const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='reactiveproof-events.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
 })();
+
+(() => {
+ const form=document.querySelector('#wf-form');if(!form)return;
+ const fields=form.elements, status=document.querySelector('#wf-status'),result=document.querySelector('#wf-result'),trace=document.querySelector('#wf-trace'),save=document.querySelector('#wf-save'),exp=document.querySelector('#wf-export'),submit=form.querySelector('[type=submit]'),drafts=document.querySelector('#wf-drafts');
+ const names={signal:'Origin signal',incoming:'Incoming ERC-20',outgoing:'Outgoing ERC-20'};
+ let activeId='',report=null,revision=0,busy=false;
+ function selectNode(node){
+  for(const button of form.querySelectorAll('[data-node]')){const selected=button.dataset.node===node;button.classList.toggle('selected',selected);button.setAttribute('aria-pressed',String(selected));}
+  for(const panel of form.querySelectorAll('[data-properties]'))panel.hidden=panel.dataset.properties!==node;
+ }
+ function update(){
+  const token=fields.kind.value!=='signal';fields.token.disabled=!token;fields.token.required=token;document.querySelector('#wf-token-label').hidden=!token;
+  if(!token)fields.token.value='';
+  document.querySelector('#wf-trigger-title').textContent=names[fields.kind.value];
+  document.querySelector('#wf-trigger-summary').textContent=fields.wallet.value||'Select watched wallet';
+  document.querySelector('#wf-min-summary').textContent='≥ '+fields.minimum.value+' raw units';
+ }
+ function dirty(){revision++;report=null;exp.disabled=true;result.textContent='';trace.replaceChildren();status.textContent='Unsaved changes';update();}
+ function load(d){
+  activeId=d?d.id:'';
+  const p=d?d.plan:{name:'My automation',kind:'signal',wallet:'',token:'',minimum:'100',sample:'150'};
+  for(const name of ['name','kind','wallet','token','minimum','sample'])fields[name].value=p[name];
+  dirty();selectNode('trigger');status.textContent=d?'Draft loaded — run preview':'New workflow';
+ }
+ function setBusy(value){busy=value;save.disabled=submit.disabled=value;}
+ async function request(data){
+  const response=await fetch(form.dataset.url,{method:data?'POST':'GET',body:data||undefined,credentials:'same-origin'});
+  const payload=await response.json();if(!response.ok)throw Error(payload.error||JSON.stringify(payload.errors||{}));return payload;
+ }
+ async function refresh(){
+  const data=await request();drafts.replaceChildren();
+  for(const draft of data.drafts){
+   const row=document.createElement('div');row.className='wf-draft';
+   const open=document.createElement('button');open.type='button';open.className='library-item';open.textContent=draft.plan.name;open.addEventListener('click',()=>{if(!busy)load(draft);});
+   const del=document.createElement('button');del.type='button';del.className='draft-delete';del.textContent='×';del.setAttribute('aria-label','Delete '+draft.plan.name);
+   del.addEventListener('click',async()=>{if(busy||!window.confirm('Delete this session draft?'))return;setBusy(true);try{const data=new FormData();data.set('csrfmiddlewaretoken',fields.csrfmiddlewaretoken.value);data.set('action','delete');data.set('id',draft.id);await request(data);if(activeId===draft.id)load(null);await refresh();}catch(e){status.textContent=e.message;}finally{setBusy(false);}});
+   row.append(open,del);drafts.append(row);
+  }
+ }
+ async function run(action){
+  if(busy)return;
+  update();
+  for(const name of ['name','wallet','token','minimum','sample']){
+   const field=fields[name];if(!field.disabled&&!field.checkValidity()){selectNode(name==='minimum'?'condition':'trigger');field.reportValidity();return;}
+  }
+  const current=++revision;report=null;exp.disabled=true;setBusy(true);status.textContent='Validating workflow…';
+  try{
+   const data=new FormData(form);data.set('action',action);if(action==='save'&&activeId)data.set('id',activeId);
+   const response=await request(data);
+   if(current!==revision){if(action==='save')await refresh();return;}
+   if(action==='save')activeId=response.id;
+   report=action==='save'?response.plan:response;
+   status.textContent=(action==='save'?'Draft saved · ':'')+(report.preview.matched?'Condition matched':'Condition not matched');
+   trace.replaceChildren();
+   for(const message of ['Origin event assumed','Threshold '+(report.preview.matched?'matched':'not matched'),report.preview.matched?'Expected callback: record alert':'Expected callback: none']){
+    const line=document.createElement('div');line.className='wf-trace-line';line.textContent=message;trace.append(line);
+   }
+   result.textContent=JSON.stringify(report.deployment,null,2);exp.disabled=false;
+   if(action==='save')await refresh();
+  }catch(error){if(current===revision)status.textContent=error.message;}finally{setBusy(false);}
+ }
+ form.noValidate=true;
+ for(const node of form.querySelectorAll('[data-node]'))node.addEventListener('click',()=>selectNode(node.dataset.node));
+ for(const button of document.querySelectorAll('.library-item[data-kind]'))button.addEventListener('click',()=>{fields.kind.value=button.dataset.kind;dirty();selectNode('trigger');});
+ form.addEventListener('input',dirty);form.addEventListener('submit',e=>{e.preventDefault();run('preview');});
+ save.addEventListener('click',()=>run('save'));document.querySelector('#wf-new').addEventListener('click',()=>{if(!busy)load(null);});
+ exp.addEventListener('click',()=>{if(!report)return;const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='reactiveproof-workflow.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
+ update();refresh().catch(()=>{status.textContent='Session drafts unavailable';});
+})();
