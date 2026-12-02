@@ -37,6 +37,13 @@ import sys
 if not 0 <= int(sys.argv[1]) < 2**256 or str(int(sys.argv[1])) != sys.argv[1]:
     raise SystemExit("Use a canonical uint256 threshold")
 PY
+# Fail before any broadcast or evidence-directory creation if the CLI is incompatible.
+create_help=$(forge create --help)
+for flag in --from --account --broadcast --json --value --constructor-args; do
+  grep -Fq -- "$flag" <<< "$create_help" || { echo "forge create does not support $flag" >&2; exit 1; }
+done
+actual_signer=$(cast wallet address --account "$KEYSTORE_ACCOUNT")
+[[ "${actual_signer,,}" == "${SIGNER_ADDRESS,,}" ]] || { echo "Keystore signer mismatch" >&2; exit 1; }
 bash scripts/install-omni-lib.sh
 bash scripts/preflight.sh
 check_budget() {
@@ -62,7 +69,7 @@ deploy() {
   local rpc="$1" label="$2" contract="$3" value="$4"; shift 4
   local args=()
   if (( $# )); then args=(--constructor-args "$@"); fi
-  forge create "$contract" --rpc-url "$rpc" --account "$KEYSTORE_ACCOUNT" --sender "$SIGNER_ADDRESS" --value "$value" --broadcast --json "${args[@]}" | tee "$DEPLOYMENT_DIR/$label.json" >&2
+  forge create "$contract" --rpc-url "$rpc" --account "$KEYSTORE_ACCOUNT" --from "$SIGNER_ADDRESS" --value "$value" --broadcast --json "${args[@]}" | tee "$DEPLOYMENT_DIR/$label.json" >&2
   local address tx
   address=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["deployedTo"])' "$DEPLOYMENT_DIR/$label.json")
   tx=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["transactionHash"])' "$DEPLOYMENT_DIR/$label.json")

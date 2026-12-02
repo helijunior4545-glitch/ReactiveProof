@@ -19,3 +19,7 @@ Before deployment, set ORIGIN_GAS_RESERVE_WEI, OMNI_GAS_RESERVE_WEI and DESTINAT
 The deployment shell now inherits errexit inside command substitutions to stop on failed creation or receipt checks. check-wiring.sh compares deployed getters and chain IDs through read-only RPC calls. Run it separately with the exported configuration and addresses.env after deployment. Mocked RPC regression tests exercise valid wiring and mismatches; they do not establish live network connectivity.
 
 For funding, use dedicated testnet accounts only: Base Sepolia ETH (https://www.alchemy.com/faucets/base-sepolia), Unichain Sepolia ETH (https://developers.uniswap.org/docs/unichain/tools/faucets), and Lasna REACT (https://dev.reactive.network/debugging#testnet-react-not-received). Check current faucet requirements and budgets. Do not commit keys, keystore passwords, or private RPC credentials. No live deployment is claimed.
+
+## V5.9.3-pre.9 — Foundry CLI compatibility
+
+First funded operator attempt stopped at argument parsing: Foundry 1.10.1 rejected `--sender` for `forge create`. Use `--from` and the encrypted `--account` instead. Check CLI flags and decrypt/compare the signer before making any broadcast. CI checks the installed CLI help and guards against the invalid flag. Inspect the failed evidence directory and pending/latest nonces before using a new output directory. The failed attempt does not establish a live deployment or callback.

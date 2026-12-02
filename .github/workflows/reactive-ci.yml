@@ -23,6 +23,7 @@ jobs:
       - run: python3 -m unittest discover -s scripts -p 'test_*.py' -v
       - run: forge build
       - run: forge test -vv
+      - run: bash scripts/test_create_cli.sh
   django:
     runs-on: ubuntu-latest
     steps:
