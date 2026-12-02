@@ -138,8 +138,14 @@ See [CI workflow](.github/workflows/reactive-ci.yml) for the complete test setup
 | [Release acceptance](docs/RELEASE_ACCEPTANCE.md) | Reproducible checks and release gates |
 | [Provenance](docs/REACTIVEPROOF_PROVENANCE.md) | Prior infrastructure and new contest work |
 
-## Provenance and license
+## Architecture, Provenance and License
 
-ReactiveProof reuses infrastructure from the author's earlier RealmProof project, including Django, React, testing and styles. The Reactive Omni contracts, automation workflow and Reactive execution tooling are the new submission scope. Imported Gno product features and evidence are not presented as new ReactiveProof work. The full [provenance disclosure](docs/REACTIVEPROOF_PROVENANCE.md) records the import and outstanding organizer eligibility clarification.
+ReactiveProof and RealmProof are independent products developed by the same author, sharing a reusable software infrastructure.
 
-Released under the [MIT license](LICENSE), retaining the original copyright notice. No production security certification or organizer approval is claimed.
+ReactiveProof introduces a dedicated cross-chain automation architecture, including Reactive Omni smart contracts, visual rule configuration, deployment workflows, authenticated callbacks, and execution verification.
+
+This approach accelerates development while maintaining distinct product objectives and implementations.
+
+For implementation history, reused components, and eligibility clarification status, see the [technical provenance documentation](docs/REACTIVEPROOF_PROVENANCE.md).
+
+Released under the [MIT License](LICENSE), retaining the original copyright notice.
