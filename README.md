@@ -1,4 +1,4 @@
-# ReactiveProof — V9.3.1 experimental Origin deployment
+# ReactiveProof — V9.3.2 experimental sequential Signal deployment
 
 V8.3.1 corrects the compact editor geometry by consolidating duplicate headings and placing setup controls in one desktop row. The original geometry acceptance threshold is unchanged.
 
@@ -8,11 +8,11 @@ The landing includes a local, interactive threshold simulation requiring no acco
 
 ## Release status
 
-V8.6 (commit a134a9b) remains the validated hackathon baseline. V9.1 adds optional browser wallet readiness, not transaction signing. V9.2 compiles the four creation artifacts at publication and includes an offline transaction preparation module. V9.3.1 adds explicit browser signing for Signal Origin only. V9.3.1 is a release candidate, not a production security certification or a confirmed contest submission. See [release acceptance gates](docs/RELEASE_ACCEPTANCE.md) for the reproducible checks and remaining external requirements.
+V8.6 (commit a134a9b) remains the validated hackathon baseline. V9.1 adds optional browser wallet readiness, not transaction signing. V9.2 compiles the four creation artifacts at publication and includes an offline transaction preparation module. V9.3.2 adds explicit sequential browser signing for the three Signal creation transactions. V9.3.2 is a release candidate, not a production security certification or a confirmed contest submission. See [release acceptance gates](docs/RELEASE_ACCEPTANCE.md) for the reproducible checks and remaining external requirements.
 
 ## Wallet requirements
 
-No wallet connection or login is needed for guest previews, session drafts, plan export or public archived evidence. Browser wallet readiness can inspect the selected account and native balance on each supported testnet after explicit connection and network selection. Balance checks alone do not establish sufficient funding. Experimental browser Origin deployment requests a single explicitly reviewed transaction through the user's wallet. Complete deployment and activation still require the local testnet signer. The server never holds private keys. The supported ERC-20 alert rules have local tests; the documented funded execution is the Signal example.
+No wallet connection or login is needed for guest previews, session drafts, plan export or public archived evidence. Browser wallet readiness can inspect the selected account and native balance on each supported testnet after explicit connection and network selection. Balance checks alone do not establish sufficient funding. Experimental browser Signal deployment requests three individually reviewed creation transactions through the user's wallet. Creation receipt checks are not wiring or activation verification. The CLI remains the complete activation path. The server never holds private keys. The supported ERC-20 alert rules have local tests; the documented funded execution is the Signal example.
 
 [Public demo](https://p-0c87d8c871ce4927a8527f3a52bac0a8.lojasnova.com.br/) · [Submission kit](docs/SUBMISSION_KIT.md)
 
