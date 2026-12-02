@@ -295,3 +295,21 @@ class WorkbenchBrowserTests(StaticLiveServerTestCase):
         expect(page.locator("#wf-save")).to_be_enabled()
         self.assertEqual(len(self.session_drafts(page)),2)
         self.assert_no_errors()
+
+    def test_guest_compare_saved_baseline(self):
+        self.open_workbench()
+        page=self.page
+        page.locator("#wf-example").click()
+        page.locator("#wf-save").click()
+        expect(page.locator("#wf-drafts .library-item")).to_have_count(1)
+        expect(page.locator("#wf-save")).to_be_enabled()
+        page.locator("#wf-baseline").select_option(label="Example wallet alert")
+        page.locator('#wf-form [data-node="condition"]').click()
+        page.locator('#wf-form [name=minimum]').fill("151")
+        page.locator("#wf-compare").click()
+        expect(page.locator("#wf-compare-results")).to_contain_text("would trigger → would not trigger")
+        expect(page.locator("#wf-compare-results")).to_contain_text("minimum: 100 → 151")
+        self.assertEqual(self.session_drafts(page)[0]["plan"]["minimum"],"100")
+        page.locator('#wf-form [name=minimum]').fill("152")
+        expect(page.locator("#wf-compare-results")).to_be_empty()
+        self.assert_no_errors()

@@ -237,7 +237,7 @@
   document.querySelector('#wf-trigger-summary').textContent=fields.wallet.value||'Select watched wallet';
   document.querySelector('#wf-min-summary').textContent='≥ '+fields.minimum.value+' raw units';
  }
- function dirty(){revision++;report=null;exp.disabled=true;result.textContent='';trace.replaceChildren();clearBoundaries();markTemplate('');status.textContent='Unsaved changes';update();syncHandoff();}
+ function dirty(){clearComparison();revision++;report=null;exp.disabled=true;result.textContent='';trace.replaceChildren();clearBoundaries();markTemplate('');status.textContent='Unsaved changes';update();syncHandoff();}
  function load(d){
   activeId=d?d.id:'';
   const p=d?d.plan:{name:'My automation',kind:'signal',wallet:'',token:'',minimum:'100',sample:'150'};
@@ -245,7 +245,24 @@
   dirty();selectNode('trigger');status.textContent=d?'Draft loaded — run preview':'New workflow';
  }
  const importer=document.querySelector('#wf-import'), importFile=document.querySelector('#wf-import-file'), importStatus=document.querySelector('#wf-import-status');
- function setBusy(value){busy=value;save.disabled=submit.disabled=value;if(importer)importer.disabled=value;syncHandoff();}
+ const baseline=document.querySelector('#wf-baseline'),compare=document.querySelector('#wf-compare'),compareStatus=document.querySelector('#wf-compare-status'),compareResults=document.querySelector('#wf-compare-results');
+ let comparisonRevision=0;
+ function clearComparison(){comparisonRevision++;compareStatus.textContent='';compareResults.replaceChildren();}
+ function syncCompare(){compare.disabled=busy||!baseline.value;baseline.disabled=busy;}
+ function setBusy(value){busy=value;save.disabled=submit.disabled=value;if(importer)importer.disabled=value;syncCompare();syncHandoff();}
+ baseline.addEventListener('change',()=>{clearComparison();syncCompare();});
+ compare.addEventListener('click',async()=>{
+  if(busy||!baseline.value)return;
+  update();clearComparison();const current=comparisonRevision;setBusy(true);compareStatus.textContent='Comparing configurations…';
+  try{
+   const data=new FormData(form);data.set('action','compare');data.set('id',baseline.value);
+   const comparison=await request(data);if(current!==comparisonRevision)return;
+   compareStatus.textContent=comparison.changes.length+' changed fields · simulation only';
+   const verdict=document.createElement('p');verdict.textContent='At '+comparison.sample+' raw units: '+(comparison.before_matched?'would trigger':'would not trigger')+' → '+(comparison.after_matched?'would trigger':'would not trigger');compareResults.append(verdict);
+   if(comparison.trigger_changed){const note=document.createElement('p');note.textContent='Trigger changed: different origin events may qualify. Threshold results assume a matching event for each plan.';compareResults.append(note);}
+   for(const change of comparison.changes){const line=document.createElement('p');line.textContent=change.field+': '+(change.before||'—')+' → '+(change.after||'—');compareResults.append(line);}
+  }catch(error){if(current===comparisonRevision)compareStatus.textContent=error.message;}finally{setBusy(false);}
+ });
  async function request(data){
   const response=await fetch(form.dataset.url,{method:data?'POST':'GET',body:data||undefined,credentials:'same-origin',cache:'no-store'});
   const payload=await response.json();if(!response.ok)throw Error(payload.error||JSON.stringify(payload.errors||{}));return payload;
@@ -258,6 +275,9 @@
   try{data=await request();}catch(error){if(current===refreshVersion)drafts.dataset.state='error';throw error;}
   if(current!==refreshVersion)return;
   drafts.replaceChildren();
+  const selected=baseline.value;baseline.replaceChildren(new Option('Choose saved draft',''));
+  for(const draft of data.drafts)baseline.add(new Option(draft.plan.name,draft.id));
+  baseline.value=selected;clearComparison();syncCompare();
   for(const draft of data.drafts){
    const row=document.createElement('div');row.className='wf-draft';
    const open=document.createElement('button');open.type='button';open.className='library-item';open.textContent=draft.plan.name;open.addEventListener('click',()=>{if(!busy)load(draft);});

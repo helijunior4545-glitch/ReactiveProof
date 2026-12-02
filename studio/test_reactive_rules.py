@@ -582,3 +582,29 @@ class TraceRecoveryGuidanceTests(TestCase):
                 self.assertEqual(self.client.post(url,{"action":"import","plan":raw}).status_code,400)
         self.assertEqual(self.client.get(url).json()["drafts"],[])
         self.assertEqual(Client(enforce_csrf_checks=True).post(url,{"action":"import","plan":json.dumps(plan)}).status_code,403)
+
+    def test_workflow_comparison_same_sample_and_isolation(self):
+        url=reverse("reactive_workflow_plans")
+        form={"name":"Baseline","kind":"signal","wallet":"0x"+"1"*40,"minimum":"100","sample":"1"}
+        saved=self.client.post(url,dict(form,action="save")).json()
+        current=dict(form,minimum="151",sample="150",action="compare",id=saved["id"])
+        response=self.client.post(url,current)
+        self.assertEqual(response.status_code,200)
+        report=response.json()
+        self.assertTrue(report["before_matched"])
+        self.assertFalse(report["after_matched"])
+        self.assertEqual([c["field"] for c in report["changes"]],["minimum","sample"])
+        self.assertFalse(report["live"])
+        self.assertEqual(report["transactions"],[])
+        self.assertEqual(self.client.get(url).json()["drafts"],[saved])
+        self.assertEqual(Client().post(url,current).status_code,404)
+        self.assertEqual(self.client.post(url,dict(current,minimum=str(2**256))).status_code,400)
+
+    def test_workflow_comparison_trigger_change_and_uint256(self):
+        url=reverse("reactive_workflow_plans")
+        form={"name":"Baseline","kind":"signal","wallet":"0x"+"1"*40,"minimum":str(2**256-1),"sample":"0"}
+        saved=self.client.post(url,dict(form,action="save")).json()
+        report=self.client.post(url,dict(form,action="compare",id=saved["id"],wallet="0x"+"2"*40,sample=str(2**256-1))).json()
+        self.assertTrue(report["trigger_changed"])
+        self.assertTrue(report["before_matched"])
+        self.assertTrue(report["after_matched"])

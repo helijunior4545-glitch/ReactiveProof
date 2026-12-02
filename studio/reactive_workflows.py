@@ -115,7 +115,7 @@ def workflow_plans(request):
         if not form.is_valid():
             return JsonResponse({"errors":form.errors.get_json_data()},status=400)
         return JsonResponse(make_plan(form.cleaned_data))
-    if action not in ("preview","save"):
+    if action not in ("preview","save","compare"):
         return JsonResponse({"error":"Unknown action"},status=400)
     form=WorkflowForm(request.POST)
     if not form.is_valid():
@@ -123,6 +123,21 @@ def workflow_plans(request):
     plan=make_plan(form.cleaned_data)
     if action=="preview":
         return JsonResponse(plan)
+    if action=="compare":
+        if existing is None:
+            return JsonResponse({"error":"Baseline draft not found"},status=404)
+        baseline_form=WorkflowForm(existing["plan"])
+        if not baseline_form.is_valid():
+            return JsonResponse({"error":"Invalid baseline draft"},status=400)
+        baseline=make_plan(baseline_form.cleaned_data)
+        changes=[{"field":key,"before":baseline[key],"after":plan[key]}
+                 for key in ("name","kind","wallet","token","minimum","sample") if baseline[key]!=plan[key]]
+        sample=int(plan["sample"])
+        return JsonResponse({"schema":"reactiveproof.comparison.v1","changes":changes,
+            "sample":plan["sample"],"before_matched":sample>=int(baseline["minimum"]),
+            "after_matched":sample>=int(plan["minimum"]),
+            "trigger_changed":any(baseline[key]!=plan[key] for key in ("kind","wallet","token")),
+            "live":False,"transactions":[]})
     if draft_id and existing is None:
         return JsonResponse({"error":"Draft not found"},status=404)
     if existing is None and len(drafts)>=MAX_DRAFTS:
