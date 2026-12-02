@@ -27,7 +27,7 @@ jobs:
       - name: Build frontend
         working-directory: frontend
         run: |
-          npm install --no-package-lock --no-audit --no-fund
+          npm ci --no-audit --no-fund
           npm run build
 
       - name: Package source snapshot

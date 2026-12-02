@@ -54,6 +54,9 @@ class WorkbenchBrowserTests(StaticLiveServerTestCase):
     def test_guest_preview_export_and_drafts(self):
         self.open_workbench()
         page=self.page
+        expect(page.locator('[data-template-id="deposit"]')).to_be_hidden()
+        page.locator(".template-drawer summary").click()
+        expect(page.locator('[data-template-id="deposit"]')).to_be_visible()
         page.locator('[data-template-id="deposit"]').click()
         expect(page.locator('#wf-form [name=kind]')).to_have_value("incoming")
         expect(page.locator('#wf-form [name=wallet]')).to_have_value("")
