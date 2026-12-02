@@ -461,3 +461,38 @@ class CastEvidenceTransportTests(TestCase):
         with patch("studio.reactive_cast_rpc.subprocess.run",side_effect=TimeoutExpired("cast",20)):
             with self.assertRaisesRegex(ValueError,"timed out"):
                 cast_rpc(url,"eth_chainId",[])
+
+
+class TraceWindowTests(TestCase):
+    def test_independent_backward_windows(self):
+        from unittest.mock import patch
+        from studio.reactive_trace import scan_windows
+        query={"blocks":500,"end_block":1499}
+        pages=[{"from_block":"1000","to_block":"1499","events":[]},
+               {"from_block":"500","to_block":"999","events":[{"transaction":"0x"+"1"*64}]}]
+        with patch("studio.reactive_trace.scan",side_effect=pages) as scan:
+            result=scan_windows("https://rpc.example",query,3)
+            self.assertEqual(scan.call_count,2)
+            self.assertEqual(scan.call_args.args[1]["end_block"],999)
+            self.assertEqual(result["windows_scanned"],2)
+            self.assertEqual(result["search_from_block"],"500")
+            self.assertEqual(result["search_to_block"],"1499")
+            self.assertEqual(result["next_end_block"],"499")
+            self.assertEqual(query["end_block"],1499)
+
+    def test_window_budget_and_genesis(self):
+        from unittest.mock import patch
+        from studio.reactive_trace import scan_windows
+        with patch("studio.reactive_trace.scan",return_value={"from_block":"0","to_block":"9","events":[]}) as scan:
+            result=scan_windows("https://rpc.example",{"blocks":500,"end_block":9},20)
+            self.assertEqual(scan.call_count,1)
+            self.assertIsNone(result["next_end_block"])
+        with self.assertRaises(ValueError):
+            scan_windows("https://rpc.example",{"blocks":500,"end_block":9},21)
+
+    def test_reject_inconsistent_window(self):
+        from unittest.mock import patch
+        from studio.reactive_trace import scan_windows
+        with patch("studio.reactive_trace.scan",return_value={"from_block":"0","to_block":"8","events":[]}):
+            with self.assertRaises(ValueError):
+                scan_windows("https://rpc.example",{"blocks":500,"end_block":9},2)

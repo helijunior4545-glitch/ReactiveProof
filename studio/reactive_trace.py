@@ -59,9 +59,34 @@ def discover_trace(request):
         return JsonResponse({"errors":form.errors.get_json_data()},status=400)
     return JsonResponse(trace_execution(form.cleaned_data))
 
+MAX_TRACE_WINDOWS=20
+
+def scan_windows(url, data, windows=1):
+    """Search bounded, non-overlapping windows backwards, stopping at the first hit."""
+    if type(windows) is not int or not 1<=windows<=MAX_TRACE_WINDOWS:
+        raise ValueError("Invalid trace window count")
+    query=dict(data)
+    top=None
+    for attempt in range(1,windows+1):
+        result=scan(url,dict(query))
+        start=int(result["from_block"])
+        end=int(result["to_block"])
+        if top is None:
+            top=end
+        if query["end_block"] is not None and end!=query["end_block"]:
+            raise ValueError("Unexpected window end")
+        if result["events"] or start==0 or attempt==windows:
+            return dict(result,windows_scanned=attempt,search_from_block=str(start),
+                        search_to_block=str(top),next_end_block=str(start-1) if start else None)
+        query["end_block"]=start-1
+    raise ValueError("No window searched")
+
 def trace_execution(plan):
-    """Run one bounded read-only trace with validated parameters."""
+    """Run a bounded read-only trace; HTTP callers retain a single window."""
     plan=dict(plan)
+    windows=plan.pop("search_windows",1)
+    if type(windows) is not int or not 1<=windows<=MAX_TRACE_WINDOWS:
+        raise ValueError("Invalid trace window count")
     plan["origin"]=plan["origin"].lower()
     report={"schema":"reactiveproof.trace-discovery.v1","status":"incomplete","correlation_verified":False,
             "stages":[],"limitation":"Bounded RPC search; missing events do not prove callback failure. Receipt correlation does not prove finality, deployed bytecode or callback authenticity."}
@@ -97,9 +122,11 @@ def trace_execution(plan):
             item["status"]="not_configured"
             continue
         try:
-            result=scan(url,{"kind":kind,"contract":plan[stage+"_contract"],"wallet":plan["wallet"],
-                        "blocks":plan["blocks"],"end_block":plan[end_key],"minimum":0,"event_id":event_id})
-            item.update(from_block=result["from_block"],to_block=result["to_block"])
+            result=scan_windows(url,{"kind":kind,"contract":plan[stage+"_contract"],"wallet":plan["wallet"],
+                        "blocks":plan["blocks"],"end_block":plan[end_key],"minimum":0,"event_id":event_id},windows)
+            item.update(from_block=result["from_block"],to_block=result["to_block"],
+                        windows_scanned=result["windows_scanned"],search_from_block=result["search_from_block"],
+                        search_to_block=result["search_to_block"],next_end_block=result["next_end_block"])
             matches=result["events"]
             if len(matches)!=1:
                 item.update(status="not_found_in_window" if not matches else "ambiguous",count=len(matches))

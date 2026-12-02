@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 from django.core.management.base import BaseCommand, CommandError
 from django.core.management import call_command
-from studio.reactive_trace import TraceForm, trace_execution
+from studio.reactive_trace import TraceForm, trace_execution, MAX_TRACE_WINDOWS
 from studio.reactive_evidence import RPC_TRANSPORT
 from studio.reactive_cast_rpc import cast_rpc
 from studio.reactive_correlation import topic, hexword
@@ -69,6 +69,8 @@ class Command(BaseCommand):
         parser.add_argument("--origin-receipt",required=True)
         parser.add_argument("--log-index",type=int)
         parser.add_argument("--blocks",type=int,default=500)
+        parser.add_argument("--windows",type=int,choices=range(1,MAX_TRACE_WINDOWS+1),default=1,
+                            help="Search up to 20 consecutive backward windows per downstream network; stop at first hit")
         parser.add_argument("--reaction-end",type=int)
         parser.add_argument("--destination-end",type=int)
         parser.add_argument("--output",required=True,help="New local trace report path")
@@ -94,7 +96,8 @@ class Command(BaseCommand):
             form=TraceForm(plan)
             if not form.is_valid():
                 raise ValueError("Invalid trace parameters")
-            result=trace_execution(form.cleaned_data)
+            plan=dict(form.cleaned_data,search_windows=options["windows"])
+            result=trace_execution(plan)
             with output.open("x",encoding="utf-8") as stream:
                 json.dump(result,stream,indent=2)
                 stream.write("\n")

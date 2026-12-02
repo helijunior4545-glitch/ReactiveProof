@@ -13,3 +13,7 @@ Review the resulting snapshot, verify the deployed contracts and callback proven
 ## V5.9.3-pre.14 — local read-only Cast transport
 
 The operator reported a successful Signal 150, processed(eventId)=true and recorded(eventId)=true, and latestValue=150 on the destination. The Python HTTP trace failed on the origin RPC; a three-receipt snapshot remains unpublished. The trace command accepts --cast-rpc to use the working Foundry transport for its read-only chain/receipt/log methods, including the nested snapshot export. The web application continues using bounded HTTPS requests, now with an explicit user agent and an eight-second timeout. Use bounded search windows and review the actual receipt snapshot before publication. No live receipt hashes are fabricated.
+
+## V5.9.3-pre.15 — bounded historical trace recovery
+
+The Cast transport successfully re-fetched the real origin receipt. The first search found no matching downstream events in the latest 500-block windows, although the operator reported both processed and recorded state true. Use --windows 1..20 and --reaction-end / --destination-end to search older non-overlapping windows independently on each downstream network, stopping at the first nonempty window per stage. Each request still covers at most 500 blocks. The report records total searched bounds, window count and next earlier block. This is not exhaustive beyond the searched range and cannot establish global uniqueness. HTTP discovery remains single-window. Export still requires correlation of all three receipts.
