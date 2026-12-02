@@ -38,3 +38,7 @@ python manage.py test studio.test_reactive_browser.WorkbenchBrowserTests.test_ju
 ```
 
 Hosted deployment inspection and real human usability timing remain separate checks.
+
+## V7.6 — Hosted release verification
+
+After redeploying the source artifact, run the manual GitHub Actions workflow **Hosted guest acceptance**. It checks the fixed public HTTPS deployment for release 7.6, actual guest interaction, mobile and desktop layout, archived evidence, download checksum and absence of guest operator controls. It never signs or broadcasts a transaction; its only POST is a simulation preview. Screenshots are saved as workflow artifacts even on failure where available. The check is deliberately manual because source publication does not guarantee redeployment. A green local CI is not evidence that the hosted release is current.

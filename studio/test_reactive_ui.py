@@ -164,3 +164,7 @@ class ReactiveUITests(SimpleTestCase):
         self.assertContains(response,'class="correlation-details"',count=1)
         self.assertContains(response,"Alert recorded")
         self.assertContains(response,"not a live RPC check")
+
+    def test_release_marker(self):
+        for path in ("/","/studio/"):
+            self.assertContains(self.client.get(path),'<meta name="reactiveproof-release" content="7.6">',count=1)
