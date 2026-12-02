@@ -232,15 +232,19 @@
   for(const button of form.querySelectorAll('[data-node]')){const selected=button.dataset.node===node;button.classList.toggle('selected',selected);button.setAttribute('aria-pressed',String(selected));}
   for(const panel of form.querySelectorAll('[data-properties]'))panel.hidden=panel.dataset.properties!==node;
  }
+ function updatePreflight(){
+  const values={trigger:names[fields.kind.value],wallet:fields.wallet.value||'Required',token:fields.token.value||'Required',condition:'≥ '+fields.minimum.value+' raw units',sample:fields.sample.value+' raw units'};for(const [key,value] of Object.entries(values)){const el=document.querySelector('#wf-check-'+key);if(el)el.textContent=value;}document.querySelector('#wf-check-token-row').hidden=fields.kind.value==='signal';
+  const invalid=['name','wallet','token','minimum','sample'].filter(key=>!fields[key].disabled&&!fields[key].checkValidity());document.querySelector('#wf-check-hint').textContent=invalid.length?'Complete required inputs: '+invalid.join(', ')+'.':'Inputs ready for server validation. No transaction will be sent.';
+ }
  function update(){
   const token=fields.kind.value!=='signal';fields.token.disabled=!token;fields.token.required=token;document.querySelector('#wf-token-label').hidden=!token;
   if(!token)fields.token.value='';
   document.querySelector('#wf-trigger-title').textContent=names[fields.kind.value];
   document.querySelector('#wf-trigger-summary').textContent=fields.wallet.value||'Select watched wallet';
-  document.querySelector('#wf-min-summary').textContent='≥ '+fields.minimum.value+' raw units';
+  document.querySelector('#wf-min-summary').textContent='≥ '+fields.minimum.value+' raw units';updatePreflight();
  }
  function paintCanvas(state){
-  const output=document.querySelector('#wf-output');if(output)output.dataset.state=state;
+  const output=document.querySelector('#wf-output');if(output)output.dataset.state=state;const nextResult=document.querySelector('#wf-next-result');if(nextResult)nextResult.hidden=true;
   const review=document.querySelector('#wf-review-fields'),label=document.querySelector('#wf-review-label');if(review){review.replaceChildren();review.hidden=true;}if(label)label.textContent='PLAN / NOT DEPLOYED';
   const canvas=document.querySelector('#wf-canvas');if(!canvas)return;
   const states={idle:['idle','idle','idle'],pending:['pending','pending','pending'],matched:['assumed','matched','expected'],blocked:['assumed','blocked','skipped'],error:['idle','idle','idle']};
@@ -250,7 +254,7 @@
   canvas.querySelector('[data-edge=origin]').dataset.result=state==='matched'||state==='blocked'?'assumed':'idle';
   canvas.querySelector('[data-edge=callback]').dataset.result=state==='matched'?'expected':state==='blocked'?'skipped':'idle';
  }
- function dirty(){paintCanvas('idle');const inline=document.querySelector('#wf-inline-preview');if(inline){inline.dataset.state='idle';document.querySelector('#wf-inline-verdict').textContent='Awaiting preview';}const guide=document.querySelector('#wf-guided');if(guide&&!guide.hidden)guide.hidden=true;clearComparison();revision++;report=null;exp.disabled=true;result.textContent='';trace.replaceChildren();clearBoundaries();markTemplate('');status.textContent='Unsaved changes';update();syncHandoff();}
+ function dirty(){document.querySelector('#wf-json-details').open=false;paintCanvas('idle');const inline=document.querySelector('#wf-inline-preview');if(inline){inline.dataset.state='idle';document.querySelector('#wf-inline-verdict').textContent='Awaiting preview';}const guide=document.querySelector('#wf-guided');if(guide&&!guide.hidden)guide.hidden=true;clearComparison();revision++;report=null;exp.disabled=true;result.textContent='';trace.replaceChildren();clearBoundaries();markTemplate('');status.textContent='Unsaved changes';update();syncHandoff();}
  function load(d){
   activeId=d?d.id:'';
   const p=d?d.plan:{name:'My automation',kind:'signal',wallet:'',token:'',minimum:'100',sample:'150'};
@@ -306,7 +310,7 @@
   for(const name of ['name','wallet','token','minimum','sample']){
    const field=fields[name];if(!field.disabled&&!field.checkValidity()){selectNode(name==='minimum'?'condition':'trigger');field.reportValidity();return;}
   }
-  const current=++revision;report=null;exp.disabled=true;clearBoundaries();setBusy(true);paintCanvas('pending');const pendingInline=document.querySelector('#wf-inline-preview');if(pendingInline){pendingInline.dataset.state='pending';document.querySelector('#wf-inline-verdict').textContent='Validating…';}status.textContent='Validating workflow…';
+  const current=++revision;report=null;exp.disabled=true;result.textContent='';trace.replaceChildren();document.querySelector('#wf-json-details').open=false;clearBoundaries();setBusy(true);paintCanvas('pending');const pendingInline=document.querySelector('#wf-inline-preview');if(pendingInline){pendingInline.dataset.state='pending';document.querySelector('#wf-inline-verdict').textContent='Validating…';}status.textContent='Validating workflow…';
   try{
    const data=new FormData(form);data.set('action',action);if(action==='save'&&activeId)data.set('id',activeId);
    const response=await request(data);
@@ -315,7 +319,7 @@
    report=action==='save'?response.plan:response;
    paintCanvas(report.preview.matched?'matched':'blocked');
    const review=document.querySelector('#wf-review-fields');if(review){for(const [key,value] of Object.entries({'Workflow':report.name,'Event':names[report.kind],'Minimum (raw units)':report.minimum,'Sample (raw units)':report.sample,'Expected callback':report.preview.matched?'Record alert':'None','Deployment':'Not deployed'})){const group=document.createElement('div'),term=document.createElement('dt'),desc=document.createElement('dd');term.textContent=key;desc.textContent=value;group.append(term,desc);review.append(group);}review.hidden=false;document.querySelector('#wf-review-label').textContent='VALIDATED PLAN / NOT DEPLOYED';}
-   if(action==='preview'&&!guidedEntry){status.tabIndex=-1;status.scrollIntoView({block:'nearest',behavior:'instant'});status.focus({preventScroll:true});}
+   const nextResult=document.querySelector('#wf-next-result');document.querySelector('#wf-next-title').textContent=report.preview.matched?'Your rule would trigger':'Your rule would not trigger';document.querySelector('#wf-next-description').textContent=report.preview.matched?'Save or export this validated plan, or inspect the archived testnet execution.':'The sample is below the minimum. Adjust the condition or sample and preview again.';nextResult.hidden=false;
    status.textContent=(action==='save'?'Draft saved · ':'')+(report.preview.matched?'Condition matched':'Condition not matched');
    const inline=document.querySelector('#wf-inline-preview');if(inline){inline.dataset.state=report.preview.matched?'matched':'blocked';document.querySelector('#wf-inline-verdict').textContent=report.preview.matched?'Condition matched':'Condition not matched';}
    trace.replaceChildren();
@@ -333,12 +337,14 @@
     boundaries.hidden=false;
    }
    result.textContent=JSON.stringify(report.deployment,null,2);exp.disabled=false;
+   if(action==='preview'&&!guidedEntry){status.tabIndex=-1;status.focus({preventScroll:true});status.scrollIntoView({block:'nearest',behavior:'instant'});}
    if(action==='save')await refresh();
   }catch(error){if(current===revision){paintCanvas('error');const inline=document.querySelector('#wf-inline-preview');if(inline){inline.dataset.state='idle';document.querySelector('#wf-inline-verdict').textContent='Preview unavailable';}status.textContent=error.message;}}finally{setBusy(false);}
  }
  form.noValidate=true;
+ document.querySelector('#wf-adjust-condition').addEventListener('click',()=>{selectNode('condition');fields.minimum.focus();fields.minimum.scrollIntoView({block:'nearest'});});
  document.querySelector('#wf-step-back')?.addEventListener('click',()=>{const i=guideNodes.indexOf(selectedNode);if(i>0){selectNode(guideNodes[i-1]);form.querySelector('[data-node="'+guideNodes[i-1]+'"]').focus();}});
- document.querySelector('#wf-step-next')?.addEventListener('click',()=>{const i=guideNodes.indexOf(selectedNode);if(i===2){submit.focus();submit.scrollIntoView({block:'nearest'});return;}const fieldsToCheck=i===0?['wallet','token']:['minimum'];for(const key of fieldsToCheck){const field=fields[key];if(!field.disabled&&!field.checkValidity()){field.reportValidity();return;}}selectNode(guideNodes[i+1]);form.querySelector('[data-node="'+guideNodes[i+1]+'"]').focus();});
+ document.querySelector('#wf-step-next')?.addEventListener('click',()=>{const i=guideNodes.indexOf(selectedNode);if(i===2){for(const step of form.querySelectorAll('[data-guide-step]')){if(step.dataset.guideStep==='preview')step.setAttribute('aria-current','step');else step.removeAttribute('aria-current');}submit.focus();submit.scrollIntoView({block:'nearest'});return;}const fieldsToCheck=i===0?['wallet','token']:['minimum'];for(const key of fieldsToCheck){const field=fields[key];if(!field.disabled&&!field.checkValidity()){field.reportValidity();return;}}selectNode(guideNodes[i+1]);form.querySelector('[data-node="'+guideNodes[i+1]+'"]').focus();});
  for(const node of form.querySelectorAll('[data-node]'))node.addEventListener('click',()=>selectNode(node.dataset.node));
  for(const button of document.querySelectorAll('.library-item[data-kind]'))button.addEventListener('click',()=>{fields.kind.value=button.dataset.kind;dirty();selectNode('trigger');});
  form.addEventListener('input',dirty);form.addEventListener('submit',e=>{e.preventDefault();run('preview');});
