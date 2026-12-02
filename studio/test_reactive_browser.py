@@ -664,3 +664,17 @@ class WorkbenchBrowserTests(StaticLiveServerTestCase):
         expect(page.locator("#handoff-export")).to_be_disabled()
         expect(page.locator('[data-deploy-step=plan]')).to_have_attribute("aria-current","step")
         self.assert_no_errors()
+
+    def test_integrated_visual_acceptance_desktop(self):
+        from tools import hosted_guest_acceptance as acceptance
+        from unittest.mock import patch
+        with patch.object(acceptance,"BASE",self.live_server_url), patch.object(acceptance,"OUTPUT",Path("ci-visual-screenshots")):
+            acceptance.OUTPUT.mkdir(exist_ok=True)
+            acceptance.check(self.browser,"desktop",1366,768)
+
+    def test_integrated_visual_acceptance_mobile(self):
+        from tools import hosted_guest_acceptance as acceptance
+        from unittest.mock import patch
+        with patch.object(acceptance,"BASE",self.live_server_url), patch.object(acceptance,"OUTPUT",Path("ci-visual-screenshots")):
+            acceptance.OUTPUT.mkdir(exist_ok=True)
+            acceptance.check(self.browser,"mobile",390,844)
