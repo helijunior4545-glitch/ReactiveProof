@@ -272,3 +272,26 @@ class WorkbenchBrowserTests(StaticLiveServerTestCase):
         self.assertIn("3/3 receipts matched",report)
         self.assertIn("Matched raw amount: 150",report)
         self.assert_no_errors()
+
+    def test_guest_import_export_roundtrip(self):
+        self.open_workbench()
+        page=self.page
+        page.locator("#wf-example").click()
+        self.preview()
+        with page.expect_download() as download:
+            page.locator("#wf-export").click()
+        plan=json.loads(Path(download.value.path()).read_text())
+        page.locator("#wf-save").click()
+        expect(page.locator("#wf-drafts .library-item")).to_have_count(1)
+        expect(page.locator("#wf-save")).to_be_enabled()
+        page.once("dialog",lambda dialog:dialog.accept())
+        page.locator("#wf-import-file").set_input_files({"name":"plan.json","mimeType":"application/json","buffer":json.dumps(dict(plan,live=True)).encode()})
+        expect(page.locator("#wf-status")).to_have_text("Imported workflow — run preview")
+        expect(page.locator("#wf-export")).to_be_disabled()
+        self.assertEqual(len(self.session_drafts(page)),1)
+        self.preview()
+        page.locator("#wf-save").click()
+        expect(page.locator("#wf-drafts .library-item")).to_have_count(2)
+        expect(page.locator("#wf-save")).to_be_enabled()
+        self.assertEqual(len(self.session_drafts(page)),2)
+        self.assert_no_errors()

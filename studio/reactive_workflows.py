@@ -1,5 +1,6 @@
 """Visual workflow plans. Session drafts and deterministic previews, not live activation."""
 import uuid
+import json
 from django import forms
 from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_protect
@@ -97,6 +98,23 @@ def workflow_plans(request):
             return JsonResponse({"error":"Draft not found"},status=404)
         request.session[SESSION_KEY]=[d for d in drafts if d["id"]!=draft_id]
         return JsonResponse({"deleted":draft_id})
+    if action=="import":
+        raw=request.POST.get("plan","")
+        if len(raw.encode("utf-8"))>32768:
+            return JsonResponse({"error":"Plan exceeds 32 KiB"},status=400)
+        try:
+            imported=json.loads(raw)
+        except (ValueError,RecursionError):
+            return JsonResponse({"error":"Invalid workflow JSON"},status=400)
+        if not isinstance(imported,dict) or imported.get("schema")!="reactiveproof.workflow.v1":
+            return JsonResponse({"error":"Unsupported workflow schema"},status=400)
+        keys=("name","kind","wallet","token","minimum","sample")
+        if any(not isinstance(imported.get(key),str) for key in keys):
+            return JsonResponse({"error":"Workflow parameters must be strings"},status=400)
+        form=WorkflowForm({key:imported[key] for key in keys})
+        if not form.is_valid():
+            return JsonResponse({"errors":form.errors.get_json_data()},status=400)
+        return JsonResponse(make_plan(form.cleaned_data))
     if action not in ("preview","save"):
         return JsonResponse({"error":"Unknown action"},status=400)
     form=WorkflowForm(request.POST)

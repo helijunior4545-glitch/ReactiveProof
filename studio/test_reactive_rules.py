@@ -558,3 +558,27 @@ class TraceRecoveryGuidanceTests(TestCase):
             result=recovery_guidance({"status":status,"stages":[]})
             self.assertIn(phrase,result["summary"])
             self.assertIsNone(result["previous_windows"])
+
+    def test_workflow_import_rebuilds_untrusted_metadata(self):
+        import json
+        url=reverse("reactive_workflow_plans")
+        form={"name":"Portable","kind":"signal","wallet":"0x"+"1"*40,"token":"","minimum":"100","sample":"99"}
+        original=self.client.post(url,dict(form,action="save")).json()
+        plan=dict(original["plan"],live=True,preview={"matched":True,"transactions":["fake"]},deployment={"status":"deployed"})
+        response=self.client.post(url,{"action":"import","id":original["id"],"plan":json.dumps(plan)})
+        self.assertEqual(response.status_code,200)
+        self.assertEqual(response.json(),original["plan"])
+        self.assertEqual(self.client.get(url).json()["drafts"],[original])
+        self.assertEqual(Client().get(url).json()["drafts"],[])
+
+    def test_workflow_import_rejects_invalid_inputs(self):
+        import json
+        url=reverse("reactive_workflow_plans")
+        plan={"schema":"reactiveproof.workflow.v1","name":"Portable","kind":"signal","wallet":"0x"+"1"*40,"token":"","minimum":"100","sample":"99"}
+        for raw in ("{","[]","x"*32769,json.dumps(dict(plan,schema="unknown")),
+                    json.dumps(dict(plan,minimum=100)),json.dumps(dict(plan,minimum=str(2**256))),
+                    json.dumps(dict(plan,wallet="0x"+"0"*40)),json.dumps(dict(plan,kind="incoming"))):
+            with self.subTest(raw=raw[:80]):
+                self.assertEqual(self.client.post(url,{"action":"import","plan":raw}).status_code,400)
+        self.assertEqual(self.client.get(url).json()["drafts"],[])
+        self.assertEqual(Client(enforce_csrf_checks=True).post(url,{"action":"import","plan":json.dumps(plan)}).status_code,403)

@@ -244,7 +244,8 @@
   for(const name of ['name','kind','wallet','token','minimum','sample'])fields[name].value=p[name];
   dirty();selectNode('trigger');status.textContent=d?'Draft loaded — run preview':'New workflow';
  }
- function setBusy(value){busy=value;save.disabled=submit.disabled=value;syncHandoff();}
+ const importer=document.querySelector('#wf-import'), importFile=document.querySelector('#wf-import-file'), importStatus=document.querySelector('#wf-import-status');
+ function setBusy(value){busy=value;save.disabled=submit.disabled=value;if(importer)importer.disabled=value;syncHandoff();}
  async function request(data){
   const response=await fetch(form.dataset.url,{method:data?'POST':'GET',body:data||undefined,credentials:'same-origin',cache:'no-store'});
   const payload=await response.json();if(!response.ok)throw Error(payload.error||JSON.stringify(payload.errors||{}));return payload;
@@ -304,6 +305,25 @@
  form.addEventListener('input',dirty);form.addEventListener('submit',e=>{e.preventDefault();run('preview');});
  save.addEventListener('click',()=>run('save'));document.querySelector('#wf-new').addEventListener('click',()=>{if(!busy)load(null);});
  exp.addEventListener('click',downloadPlan);
+ if(importer&&importFile&&importStatus){
+  importer.addEventListener('click',()=>{if(!busy)importFile.click();});
+  importFile.addEventListener('change',async()=>{
+   const file=importFile.files[0];importFile.value='';
+   if(!file||busy)return;
+   if(file.size>32768){importStatus.textContent='Plan exceeds 32 KiB';return;}
+   if((activeId||fields.wallet.value||fields.token.value)&&!window.confirm('Import as a new draft? Save any current changes first.'))return;
+   const current=++revision;setBusy(true);importStatus.textContent='Validating imported plan…';
+   try{
+    const data=new FormData();data.set('csrfmiddlewaretoken',fields.csrfmiddlewaretoken.value);data.set('action','import');data.set('plan',await file.text());
+    const plan=await request(data);
+    if(current!==revision){importStatus.textContent='Import cancelled because inputs changed.';return;}
+    load({id:'',plan});
+    status.textContent='Imported workflow — run preview';
+    importStatus.textContent='Validated parameters loaded. Save as a new draft or run preview. No transaction sent.';
+   }catch(error){importStatus.textContent=error.message;}
+   finally{setBusy(false);}
+  });
+ }
  if(handoffExport)handoffExport.addEventListener('click',downloadPlan);
  if(prepare)prepare.addEventListener('click',()=>{if(!report||busy)return;const tab=document.querySelector('.wb-tabs [data-wb-link="manage"]');if(tab)tab.click();});
  for(const card of cards)card.addEventListener('click',()=>{
