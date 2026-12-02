@@ -10,26 +10,58 @@ async function receipt(provider,tx,id,chain=CHAIN){if(!hash(id))throw Error('Inv
 function key(plan){return plan&&plan.schema==='reactiveproof.workflow.v1'&&plan.kind==='signal'&&addr(plan.wallet)&&!plan.token?JSON.stringify([plan.kind,plan.wallet.toLowerCase(),plan.minimum]):null;}
 function stageFor(records){for(const stage of STAGES)if(!records[stage]?.address)return stage;return null;}
 function nextContext(records,funds){return {origin:records.origin?.address,reactor:records.reactor?.address,reactorFund:funds.reactor,destinationFund:funds.destination};}
+const STORAGE='reactiveproof.signal-deployment.v1';
+function decodeJournal(raw){
+ if(typeof raw!=='string'||raw.length>400000)throw Error('Invalid deployment journal');
+ const j=JSON.parse(raw);
+ if(!j||j.schema!==1||!j.locked||!addr(j.locked.account)||! /^[a-f0-9]{40}$/.test(j.commit)||typeof j.uncertain!=='boolean'||!j.records||typeof j.records!=='object'||Array.isArray(j.records))throw Error('Invalid deployment journal');
+ const tuple=JSON.parse(j.locked.key);
+ if(!Array.isArray(tuple)||tuple.length!==3||tuple[0]!=='signal'||!eq(tuple[1],j.locked.account)||typeof tuple[2]!=='string'||! /^(0|[1-9][0-9]{0,77})$/.test(tuple[2])||BigInt(tuple[2])>=2n**256n)throw Error('Invalid saved plan');
+ const records=Object.create(null);let gap=false;
+ for(const stage of STAGES){const item=j.records[stage];if(!item){gap=true;continue;}if(gap||!item.tx||!eq(item.tx.from,j.locked.account)||typeof item.tx.data!=='string'||!/^0x(?:[a-f0-9]{2})+$/i.test(item.tx.data)||item.tx.data.length>98306||!hex(item.tx.value)||!hash(item.id)||(item.address!==null&&!addr(item.address)))throw Error('Invalid saved transaction');records[stage]={tx:{from:item.tx.from,data:item.tx.data,value:item.tx.value},id:item.id,address:item.address};if(!item.address)gap=true;}
+ if(Object.keys(j.records).some(k=>!STAGES.includes(k)))throw Error('Invalid saved stage');
+ let pending=null;
+ if(j.uncertain){const q=j.pending;if(!q||q.stage!==stageFor(records)||records[q.stage]||!q.tx||!eq(q.tx.from,j.locked.account)||typeof q.tx.data!=='string'||!/^0x(?:[a-f0-9]{2})+$/i.test(q.tx.data)||q.tx.data.length>98306||!hex(q.tx.value))throw Error('Invalid pending submission');pending={stage:q.stage,tx:{from:q.tx.from,data:q.tx.data,value:q.tx.value}};}
+ else if(j.pending!==null)throw Error('Unexpected pending submission');
+ return {schema:1,locked:{key:j.locked.key,account:j.locked.account},commit:j.commit,uncertain:j.uncertain,records,pending};
+}
 function mount(win){
  const doc=win.document,el=doc.querySelector('#origin-deploy');if(!el)return;
  const get=id=>doc.querySelector('#origin-'+id),review=get('review'),send=get('send'),check=get('receipt'),status=get('status'),data=get('review-data'),reactorFund=get('reactor-fund'),destinationFund=get('destination-fund');
- let plan=null,wallet={},prepared=null,busy=false,uncertain=false,version=0,locked=null,bundle=null;
- const records=Object.create(null);
+ let plan=null,wallet={},prepared=null,busy=false,uncertain=false,version=0,locked=null,bundle=null,commit=null,pending=null,storageFault=false,storedRaw=null;
+ const records=Object.create(null),savedAddresses=Object.create(null);
+ const recover=get('recover'),recoverHash=get('recover-hash'),exportJournal=get('journal-export'),journalStatus=get('journal-status');
+ function failStorage(){storageFault=true;journalStatus.textContent='Deployment storage unavailable or changed. Sending is blocked; preserve wallet activity and hashes.';}
+ function persist(){
+  if(storageFault)throw Error('Deployment storage blocked');
+  try{
+   if(win.localStorage.getItem(STORAGE)!==storedRaw)throw Error('Journal changed in another tab');
+   const saved={schema:1,locked,commit,uncertain,records:Object.fromEntries(STAGES.filter(k=>records[k]).map(k=>[k,{...records[k],address:records[k].address||savedAddresses[k]||null}])),pending};
+   const raw=JSON.stringify(saved);decodeJournal(raw);win.localStorage.setItem(STORAGE,raw);if(win.localStorage.getItem(STORAGE)!==raw)throw Error('Write verification failed');storedRaw=raw;journalStatus.textContent='Public deployment journal saved on this browser.';
+  }catch(e){failStorage();throw Error('Could not save deployment journal');}
+ }
+ try{storedRaw=win.localStorage.getItem(STORAGE);if(storedRaw!==null){const saved=decodeJournal(storedRaw);locked=saved.locked;commit=saved.commit;uncertain=saved.uncertain;pending=saved.pending;for(const stage of STAGES){const item=saved.records[stage];if(item){savedAddresses[stage]=item.address;records[stage]={...item,address:null};}}journalStatus.textContent='Saved deployment found. Reconnect original wallet, preview the same rule and recheck receipts in order.';}}
+ catch(e){failStorage();}
+ win.addEventListener('storage',e=>{if(e.key===STORAGE||e.key===null){failStorage();invalidate();}});
+ exportJournal.addEventListener('click',()=>{if(!storedRaw)return;const url=win.URL.createObjectURL(new Blob([storedRaw],{type:'application/json'}));const a=doc.createElement('a');a.href=url;a.download='reactiveproof-deployment-journal.json';a.click();win.setTimeout(()=>win.URL.revokeObjectURL(url),1000);});
  const currentStage=()=>stageFor(records);
  const compatible=()=>key(plan)&&(!locked||key(plan)===locked.key)&&eq(plan.wallet,wallet.account)&&(!locked||eq(locked.account,wallet.account));
- const eligible=()=>currentStage()&&compatible()&&wallet.chain===CHAINS[currentStage()]&&!wallet.busy&&wallet.provider;
+ const eligible=()=>!storageFault&&currentStage()&&compatible()&&wallet.chain===CHAINS[currentStage()]&&!wallet.busy&&wallet.provider;
  const funds=()=>({reactor:reactorFund.value,destination:destinationFund.value});
  function paint(){
   const stage=currentStage(),record=stage&&records[stage];
   review.disabled=busy||!!record||uncertain||!eligible();
   send.disabled=busy||!prepared||!!record||uncertain||!eligible();
-  check.disabled=busy||!record||uncertain||!eq(wallet.account,record.tx.from)||wallet.chain!==CHAINS[stage]||wallet.busy;
+  check.disabled=busy||!record||storageFault||!eq(wallet.account,record.tx.from)||wallet.chain!==CHAINS[stage]||wallet.busy;
+  recover.disabled=busy||storageFault||!uncertain||!pending||!compatible()||currentStage()!==pending.stage||wallet.chain!==CHAINS[pending.stage]||wallet.busy;
+  recoverHash.disabled=recover.disabled;exportJournal.disabled=!storedRaw;
+  if(storageFault)status.textContent='Storage safety lock: do not resend.';
   send.textContent=stage?'Sign '+stage[0].toUpperCase()+stage.slice(1)+' deployment':'Contracts deployed';
   get('stage').textContent=stage?('Step '+(STAGES.indexOf(stage)+1)+' of 3 · '+NAMES[stage]):'3/3 contracts confirmed · activation pending';
   reactorFund.disabled=busy||!!records.reactor||uncertain;destinationFund.disabled=busy||!!records.destination||uncertain;
-  for(const name of STAGES){const item=records[name];get(name+'-result').textContent=item?(item.address?'Confirmed: '+item.address:'Submitted; receipt pending')+' · Transaction: '+item.id:'Not deployed';}
+  for(const name of STAGES){const item=records[name];get(name+'-result').textContent=item?(item.address?'Confirmed: '+item.address:'Submitted; receipt pending / recheck required')+' · Transaction: '+item.id:'Not deployed';}
  }
- function invalidate(){version++;prepared=null;data.hidden=true;if(!busy&&!uncertain&&!records[currentStage()])status.textContent=!currentStage()?'All three contracts confirmed by wallet provider. Not activated.':!compatible()?'Awaiting matching validated Signal plan and wallet.':'Select '+NAMES[currentStage()]+' and review deployment costs.';paint();}
+ function invalidate(){version++;prepared=null;data.hidden=true;if(!storageFault&&!busy&&!uncertain&&!records[currentStage()])status.textContent=!currentStage()?'All three contracts confirmed by wallet provider. Not activated.':!compatible()?'Awaiting matching validated Signal plan and wallet.':'Select '+NAMES[currentStage()]+' and review deployment costs.';paint();}
  doc.addEventListener('reactive:plan',e=>{plan=e.detail;invalidate();});
  doc.addEventListener('reactive:wallet',e=>{wallet=e.detail;invalidate();});
  reactorFund.addEventListener('input',invalidate);destinationFund.addEventListener('input',invalidate);
@@ -38,7 +70,7 @@ function mount(win){
   const stage=currentStage(),chain=CHAINS[stage],current=version,p=wallet.provider,signer=wallet.account,snapshot=structuredClone(plan),budget=funds();
   busy=true;prepared=null;data.hidden=true;paint();
   try{
-   if(!bundle){const url=new URL(el.dataset.artifacts,win.location.href);if(url.origin!==win.location.origin)throw Error('Invalid artifact origin');const response=await win.fetch(url,{credentials:'same-origin',cache:'no-store',redirect:'error'});if(!response.ok)throw Error('Compiled artifacts unavailable');const candidate=await response.json();await win.ReactiveDeployment.verifyBundle(candidate);bundle=candidate;}
+   if(!bundle){const url=new URL(el.dataset.artifacts,win.location.href);if(url.origin!==win.location.origin)throw Error('Invalid artifact origin');const response=await win.fetch(url,{credentials:'same-origin',cache:'no-store',redirect:'error'});if(!response.ok)throw Error('Compiled artifacts unavailable');const candidate=await response.json();await win.ReactiveDeployment.verifyBundle(candidate);if(commit&&candidate.commit!==commit)throw Error('Source version changed; use original release to continue');bundle=candidate;}
    const result=win.ReactiveDeployment.prepare(bundle,snapshot,stage,signer,nextContext(records,budget)),tx=result.transaction;
    if(result.chainId!==chain)throw Error('Unexpected chain');
    const fees=await estimate(p,tx,chain);
@@ -57,19 +89,28 @@ function mount(win){
    if(fees.gas!==item.fees.gas||fees.gasPrice!==item.fees.gasPrice)throw Error('Fee changed; review again');
    await context(item.provider,item.tx.from,item.chain);
    if(item.version!==version||!eligible())throw Error('Plan or wallet changed; review again');
+   locked=locked||{key:item.planKey,account:item.tx.from};commit=bundle.commit;pending={stage:item.stage,tx:item.tx};uncertain=true;
+   persist(); // Write-ahead marker: reload during approval must never allow a duplicate send.
    requested=true;status.textContent='Awaiting wallet approval…';
    const id=await item.provider.request({method:'eth_sendTransaction',params:[{...item.tx,chainId:'0x'+item.chain.toString(16)}]});
    if(!hash(id))throw Error('Unknown transaction hash');
-   locked=locked||{key:item.planKey,account:item.tx.from};
-   records[item.stage]={tx:item.tx,id,address:null};
+   records[item.stage]={tx:item.tx,id,address:null};pending=null;uncertain=false;persist();
    status.textContent='Submitted — check receipt before proceeding.';
-  }catch(e){if(requested&&Number(e?.code)!==4001){uncertain=true;status.textContent='Submission outcome unknown. Check wallet activity; do not retry.';}else status.textContent=Number(e?.code)===4001?'Signature rejected. Review again before retrying.':e.message||'Review again.';}finally{prepared=null;data.hidden=true;busy=false;paint();}
+  }catch(e){if(requested&&Number(e?.code)!==4001){uncertain=true;status.textContent='Submission outcome unknown. Check wallet activity; do not retry.';}else if(requested&&Number(e?.code)===4001){pending=null;uncertain=false;try{persist();status.textContent='Signature rejected. Review again before retrying.';}catch(error){failStorage();}}else status.textContent=e.message||'Review again.';}finally{prepared=null;data.hidden=true;busy=false;paint();}
  });
  check.addEventListener('click',async()=>{
-  const stage=currentStage(),record=stage&&records[stage];if(!record||busy||uncertain||check.disabled)return;
+  const stage=currentStage(),record=stage&&records[stage];if(!record||busy||check.disabled)return;
   const p=wallet.provider;busy=true;paint();
-  try{const address=await receipt(p,record.tx,record.id,CHAINS[stage]);if(address){record.address=address;const next=currentStage();status.textContent=next?'Contract confirmed. Select '+NAMES[next]+' for the next review.':'All three creation receipts confirmed by wallet provider. Wiring and activation pending.';}else status.textContent='Transaction pending. Check receipt again.';}catch(e){status.textContent='Receipt not verified: '+(e.message||'RPC failure')+'. Do not resend.';}finally{busy=false;paint();}
+  try{const address=await receipt(p,record.tx,record.id,CHAINS[stage]);if(address){if(savedAddresses[stage]&&!eq(savedAddresses[stage],address))throw Error('Saved address differs from receipt');record.address=address;persist();const next=currentStage();status.textContent=next?'Contract confirmed. Select '+NAMES[next]+' for the next review.':'All three creation receipts confirmed by wallet provider. Wiring and activation pending.';}else status.textContent='Transaction pending. Check receipt again.';}catch(e){status.textContent='Receipt not verified: '+(e.message||'RPC failure')+'. Do not resend.';}finally{busy=false;paint();}
+ });
+ recover.addEventListener('click',async()=>{
+  if(recover.disabled)return;const id=recoverHash.value.trim(),item=pending,p=wallet.provider;
+  if(!hash(id)){status.textContent='Enter the public transaction hash from wallet activity.';return;}
+  busy=true;paint();try{
+   const address=await receipt(p,item.tx,id,CHAINS[item.stage]);if(!address){status.textContent='Receipt pending; recovery remains locked.';return;}
+   records[item.stage]={tx:item.tx,id,address};pending=null;uncertain=false;persist();status.textContent='Recovered matching creation receipt. Review the next stage.';
+  }catch(e){status.textContent='Recovery not verified. Do not resend.';}finally{busy=false;paint();}
  });paint();
 }
-return Object.freeze({context,estimate,receipt,stageFor,nextContext,key,mount});
+return Object.freeze({context,estimate,receipt,stageFor,nextContext,key,decodeJournal,mount});
 });
