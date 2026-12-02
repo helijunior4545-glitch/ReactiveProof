@@ -12,3 +12,5 @@ test('reject unsafe and unsupported parameters',()=>{for(const p of [{...plan,wa
 test('reject corrupted artifact',async()=>{const modified=structuredClone(bundle);modified.contracts.Origin.sha256='0'.repeat(64);await assert.rejects(api.verifyBundle(modified));});
 
 test('getter selectors match Foundry cast',()=>{for(const [name,signatures] of Object.entries({Reactor:['owner()','origin()','watchedUser()','threshold()','originChain()','destinationChain()','recipient()','systemAddress()'],Destination:['reactor()','proxy()']}))for(const signature of signatures)assert.equal(bundle.getters[name][signature],execFileSync('cast',['sig',signature],{encoding:'utf8'}).trim());});
+
+test('activation selector and calldata match cast',()=>{const a=require('./origin-deploy.js');const records={origin:{address:origin},reactor:{address:reactor},destination:{address:origin}};const tx=a.activationTx(bundle,plan,records);assert.equal(tx.data,execFileSync('cast',['calldata','activate(address)',origin],{encoding:'utf8'}).trim());assert.equal(tx.to,reactor);assert.equal(tx.value,'0x0');});

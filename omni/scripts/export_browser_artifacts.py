@@ -45,7 +45,11 @@ def export(commit):
             if not re.fullmatch(r"[a-f0-9]{8}", selector):
                 raise ValueError("Invalid method identifier")
             getters[name][signature] = "0x" + selector
-    return {"schema": "reactiveproof.browser-contracts.v1", "getters": getters, "commit": commit,
+    reactor = json.loads((ROOT / "out" / "Reactor.sol" / "Reactor.json").read_text())
+    selector = reactor["methodIdentifiers"]["activate(address)"]
+    if not re.fullmatch(r"[a-f0-9]{8}", selector):
+        raise ValueError("Invalid activation selector")
+    return {"schema": "reactiveproof.browser-contracts.v1", "actions": {"activate": "0x" + selector}, "getters": getters, "commit": commit,
             "compiler": "0.8.29", "contracts": contracts}
 
 if __name__ == "__main__":
