@@ -25,11 +25,34 @@ function decodeJournal(raw){
  else if(j.pending!==null)throw Error('Unexpected pending submission');
  return {schema:1,locked:{key:j.locked.key,account:j.locked.account},commit:j.commit,uncertain:j.uncertain,records,pending};
 }
+const ZERO='0x'+'00'.repeat(20),SYSTEM='0x'+'88'.repeat(20),PROXY='0x775c9b990ade401060b78d0e98684eef8d2466c1';
+function wiringExpected(plan,records,stage){
+ if(!key(plan)||stageFor(records)!==null)throw Error('All creation receipts required');
+ if(stage==='origin')return {};
+ if(stage==='reactor')return {'owner()':plan.wallet,'origin()':records.origin.address,'watchedUser()':plan.wallet,'threshold()':plan.minimum,'originChain()':'84532','destinationChain()':'1301','recipient()':ZERO,'systemAddress()':SYSTEM};
+ if(stage==='destination')return {'reactor()':records.reactor.address,'proxy()':PROXY};
+ throw Error('Invalid wiring stage');
+}
+async function verifyWiring(provider,bundle,plan,records,stage){
+ const expected=wiringExpected(plan,records,stage),chain=CHAINS[stage],record=records[stage];
+ if(!eq(await receipt(provider,record.tx,record.id,chain),record.address))throw Error('Creation receipt no longer matches');
+ const name=stage==='reactor'?'Reactor':'Destination';
+ for(const [signature,value] of Object.entries(expected)){
+  const selector=bundle.getters?.[name]?.[signature];
+  if(typeof selector!=='string'||!/^0x[a-f0-9]{8}$/.test(selector))throw Error('Missing getter selector');
+  const actual=await provider.request({method:'eth_call',params:[{to:record.address,data:selector},'latest']});
+  const word='0x'+(value.startsWith('0x')?value.slice(2).toLowerCase():BigInt(value).toString(16)).padStart(64,'0');
+  if(!eq(actual,word))throw Error('Wiring mismatch: '+signature);
+ }
+ await context(provider,plan.wallet,chain);
+ return true;
+}
 function mount(win){
  const doc=win.document,el=doc.querySelector('#origin-deploy');if(!el)return;
  const get=id=>doc.querySelector('#origin-'+id),review=get('review'),send=get('send'),check=get('receipt'),status=get('status'),data=get('review-data'),reactorFund=get('reactor-fund'),destinationFund=get('destination-fund');
  let plan=null,wallet={},prepared=null,busy=false,uncertain=false,version=0,locked=null,bundle=null,commit=null,pending=null,storageFault=false,storedRaw=null;
- const records=Object.create(null),savedAddresses=Object.create(null);
+ const records=Object.create(null),savedAddresses=Object.create(null),wired=new Set();
+ const wire=get('wire'),wireStatus=get('wire-status');
  const recover=get('recover'),recoverHash=get('recover-hash'),exportJournal=get('journal-export'),journalStatus=get('journal-status');
  function failStorage(){storageFault=true;journalStatus.textContent='Deployment storage unavailable or changed. Sending is blocked; preserve wallet activity and hashes.';}
  function persist(){
@@ -55,15 +78,18 @@ function mount(win){
   check.disabled=busy||!record||storageFault||!eq(wallet.account,record.tx.from)||wallet.chain!==CHAINS[stage]||wallet.busy;
   recover.disabled=busy||storageFault||!uncertain||!pending||!compatible()||currentStage()!==pending.stage||wallet.chain!==CHAINS[pending.stage]||wallet.busy;
   recoverHash.disabled=recover.disabled;exportJournal.disabled=!storedRaw;
+  const wireStage=STAGES.find(k=>CHAINS[k]===wallet.chain);
+  wire.disabled=busy||storageFault||uncertain||!!stage||!compatible()||!wireStage||wallet.busy;
   if(storageFault)status.textContent='Storage safety lock: do not resend.';
+  wireStatus.textContent=wired.size===3?'3/3 wiring checks passed through wallet provider. Not activated.':wired.size+'/3 networks checked. Select each testnet and verify wiring.';
   send.textContent=stage?'Sign '+stage[0].toUpperCase()+stage.slice(1)+' deployment':'Contracts deployed';
   get('stage').textContent=stage?('Step '+(STAGES.indexOf(stage)+1)+' of 3 · '+NAMES[stage]):'3/3 contracts confirmed · activation pending';
   reactorFund.disabled=busy||!!records.reactor||uncertain;destinationFund.disabled=busy||!!records.destination||uncertain;
   for(const name of STAGES){const item=records[name];get(name+'-result').textContent=item?(item.address?'Confirmed: '+item.address:'Submitted; receipt pending / recheck required')+' · Transaction: '+item.id:'Not deployed';}
  }
  function invalidate(){version++;prepared=null;data.hidden=true;if(!storageFault&&!busy&&!uncertain&&!records[currentStage()])status.textContent=!currentStage()?'All three contracts confirmed by wallet provider. Not activated.':!compatible()?'Awaiting matching validated Signal plan and wallet.':'Select '+NAMES[currentStage()]+' and review deployment costs.';paint();}
- doc.addEventListener('reactive:plan',e=>{plan=e.detail;invalidate();});
- doc.addEventListener('reactive:wallet',e=>{wallet=e.detail;invalidate();});
+ doc.addEventListener('reactive:plan',e=>{if(key(plan)!==key(e.detail))wired.clear();plan=e.detail;invalidate();});
+ doc.addEventListener('reactive:wallet',e=>{if(wallet.account!==e.detail.account||wallet.provider!==e.detail.provider)wired.clear();wallet=e.detail;invalidate();});
  reactorFund.addEventListener('input',invalidate);destinationFund.addEventListener('input',invalidate);
  review.addEventListener('click',async()=>{
   if(!eligible()||busy||records[currentStage()]||uncertain)return;
@@ -110,7 +136,19 @@ function mount(win){
    const address=await receipt(p,item.tx,id,CHAINS[item.stage]);if(!address){status.textContent='Receipt pending; recovery remains locked.';return;}
    records[item.stage]={tx:item.tx,id,address};pending=null;uncertain=false;persist();status.textContent='Recovered matching creation receipt. Review the next stage.';
   }catch(e){status.textContent='Recovery not verified. Do not resend.';}finally{busy=false;paint();}
+ });
+ wire.addEventListener('click',async()=>{
+  if(wire.disabled)return;const stage=STAGES.find(k=>CHAINS[k]===wallet.chain),current=version,p=wallet.provider,snapshot=structuredClone(plan);
+  busy=true;wired.delete(stage);paint();
+  try{
+   if(!bundle){const url=new URL(el.dataset.artifacts,win.location.href);if(url.origin!==win.location.origin)throw Error('Invalid artifact origin');const response=await win.fetch(url,{credentials:'same-origin',cache:'no-store',redirect:'error'});if(!response.ok)throw Error('Compiled artifacts unavailable');const candidate=await response.json();await win.ReactiveDeployment.verifyBundle(candidate);if(candidate.commit!==commit)throw Error('Source version changed; use original release');bundle=candidate;}
+   const budget={reactor:qty(records.reactor.tx.value).toString(),destination:qty(records.destination.tx.value).toString()};
+   for(const name of STAGES){const expected=win.ReactiveDeployment.prepare(bundle,snapshot,name,snapshot.wallet,nextContext(records,budget)).transaction;const actual=records[name].tx;if(!eq(expected.from,actual.from)||!eq(expected.data,actual.data)||qty(expected.value)!==qty(actual.value))throw Error('Saved creation differs from compiled plan');}
+   await verifyWiring(p,bundle,snapshot,records,stage);
+   if(current!==version||storageFault)throw Error('Wallet or plan changed; verify again');
+   wired.add(stage);status.textContent='Wiring checked on '+NAMES[stage]+'. Activation remains disabled.';
+  }catch(e){status.textContent=e.message||'Wiring verification failed';}finally{busy=false;paint();}
  });paint();
 }
-return Object.freeze({context,estimate,receipt,stageFor,nextContext,key,decodeJournal,mount});
+return Object.freeze({context,estimate,receipt,stageFor,nextContext,key,decodeJournal,wiringExpected,verifyWiring,mount});
 });

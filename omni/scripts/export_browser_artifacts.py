@@ -32,7 +32,20 @@ def export(commit):
             raise ValueError(f"{name}: unexpected constructor ABI")
         contracts[name] = {"bytecode": code.lower(), "constructor": types,
                            "sha256": hashlib.sha256(bytes.fromhex(code[2:])).hexdigest()}
-    return {"schema": "reactiveproof.browser-contracts.v1", "commit": commit,
+    getters = {}
+    for name, signatures in {
+        "Reactor": ["owner()", "origin()", "watchedUser()", "threshold()", "originChain()", "destinationChain()", "recipient()", "systemAddress()"],
+        "Destination": ["reactor()", "proxy()"],
+    }.items():
+        artifact = json.loads((ROOT / "out" / (name + ".sol") / (name + ".json")).read_text())
+        identifiers = artifact["methodIdentifiers"]
+        getters[name] = {}
+        for signature in signatures:
+            selector = identifiers[signature]
+            if not re.fullmatch(r"[a-f0-9]{8}", selector):
+                raise ValueError("Invalid method identifier")
+            getters[name][signature] = "0x" + selector
+    return {"schema": "reactiveproof.browser-contracts.v1", "getters": getters, "commit": commit,
             "compiler": "0.8.29", "contracts": contracts}
 
 if __name__ == "__main__":
