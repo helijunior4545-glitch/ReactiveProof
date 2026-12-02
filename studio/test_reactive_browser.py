@@ -697,3 +697,45 @@ class WorkbenchBrowserTests(StaticLiveServerTestCase):
         expect(page.locator('#wf-form [name=minimum]')).to_have_value("100")
         expect(page.locator("#wf-status")).to_have_text("Condition matched")
         self.assert_no_errors()
+
+    def test_wallet_readiness_explicit_connection_and_balance(self):
+        self.context.add_init_script("""() => {
+          const listeners={}, calls=[];let chain='0x14a34',account='0x'+'ab'.repeat(20);
+          window.walletCalls=calls;
+          window.ethereum={on:(name,fn)=>listeners[name]=fn,removeListener:(name)=>delete listeners[name],
+            request:async({method,params})=>{calls.push(method);
+              if(method==='eth_requestAccounts'||method==='eth_accounts')return [account];
+              if(method==='eth_chainId')return chain;
+              if(method==='wallet_switchEthereumChain'){chain=params[0].chainId;listeners.chainChanged?.(chain);return null;}
+              if(method==='eth_getBalance')return '0xde0b6b3a7640000';
+              throw Error('unexpected '+method);
+            }};
+          window.changeWallet=()=>{account='0x'+'cd'.repeat(20);listeners.accountsChanged?.([account]);};
+        }""")
+        self.open_workbench()
+        page=self.page
+        page.locator('.wb-tabs [data-wb-link="manage"]').click()
+        self.assertEqual(page.evaluate("walletCalls"),[])
+        page.locator("#wallet-connect").click()
+        expect(page.locator("#wallet-account")).to_have_text("0x"+"ab"*20)
+        for chain,currency in ((84532,"ETH"),(5318007,"REACT"),(1301,"ETH")):
+            card=page.locator(f'[data-wallet-network="{chain}"]')
+            card.locator("[data-wallet-check]").click()
+            expect(card.locator("[data-wallet-balance]")).to_have_text("1 "+currency)
+        expect(page.locator("#wallet-status")).to_contain_text("not confirmed")
+        page.evaluate("changeWallet()")
+        expect(page.locator("#wallet-account")).to_have_text("Not connected")
+        expect(page.locator("[data-wallet-balance]")).to_have_text(["Not checked"]*3)
+        self.assertTrue(set(page.evaluate("walletCalls")) <= {"eth_requestAccounts","eth_accounts","eth_chainId","wallet_switchEthereumChain","eth_getBalance"})
+        self.assert_no_errors()
+
+    def test_wallet_readiness_rejected_connection(self):
+        self.context.add_init_script("""() => {window.ethereum={request:async()=>{throw {code:4001}}};}""")
+        self.open_workbench()
+        page=self.page
+        page.locator('.wb-tabs [data-wb-link="manage"]').click()
+        page.locator("#wallet-connect").click()
+        expect(page.locator("#wallet-status")).to_contain_text("rejected")
+        expect(page.locator("#wallet-account")).to_have_text("Not connected")
+        expect(page.locator('[data-wallet-network="84532"] [data-wallet-check]')).to_be_disabled()
+        self.assert_no_errors()

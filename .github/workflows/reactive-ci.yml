@@ -39,6 +39,7 @@ jobs:
         with:
           node-version: '22'
       - run: node --check studio/static/reactive/product.js
+      - run: node --check studio/static/reactive/wallet.js
   browser:
     # Playwright 1.56 supports Ubuntu 24.04, not the current 26.04 latest runner.
     runs-on: ubuntu-24.04
