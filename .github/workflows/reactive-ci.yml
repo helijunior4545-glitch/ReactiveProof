@@ -48,6 +48,8 @@ jobs:
       - run: node --check studio/static/reactive/product.js
       - run: node --check studio/static/reactive/wallet.js
       - run: node --check studio/static/reactive/deployment.js
+      - run: node --check studio/static/reactive/origin-deploy.js
+      - run: node --test studio/static/reactive/origin-deploy.test.cjs
   browser:
     # Playwright 1.56 supports Ubuntu 24.04, not the current 26.04 latest runner.
     runs-on: ubuntu-24.04

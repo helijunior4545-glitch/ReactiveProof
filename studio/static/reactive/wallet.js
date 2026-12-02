@@ -18,6 +18,7 @@
  function chainNumber(value){if(!quantity(value))return null;const n=BigInt(value);return n<=BigInt(Number.MAX_SAFE_INTEGER)?Number(n):null;}
  function balanceText(value,currency){const n=BigInt(value),unit=10n**18n;const fractional=(n%unit).toString().padStart(18,'0').replace(/0+$/,'');return (n/unit).toString()+(fractional?'.'+fractional:'')+' '+currency;}
  function paint(){
+  document.dispatchEvent(new CustomEvent('reactive:wallet',{detail:{account,chain,busy,provider}}));
   accountEl.textContent=account||'Not connected';
   chainEl.textContent=chain===null?'Not checked':networks[chain]?.name||'Unsupported network ('+chain+')';
   connect.disabled=busy||!!account;clear.disabled=busy||!account;

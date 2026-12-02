@@ -1,0 +1,10 @@
+const test=require('node:test'),assert=require('node:assert/strict'),api=require('./origin-deploy.js');
+const from='0x'+'ab'.repeat(20),id='0x'+'12'.repeat(32),contract='0x'+'cd'.repeat(20),block='0x'+'ef'.repeat(32),tx={from,data:'0x6000',value:'0x0'};
+function provider(overrides={}){const calls=[];const values={eth_accounts:[from],eth_chainId:'0x14a34',eth_getBalance:'0x100000',eth_estimateGas:'0x100',eth_gasPrice:'0x2',eth_getTransactionReceipt:{transactionHash:id,from,to:null,status:'0x1',contractAddress:contract,blockHash:block},eth_getTransactionByHash:{hash:id,from,to:null,input:tx.data,value:'0x0',blockHash:block},eth_getCode:'0x6000',...overrides};return {calls,request:async({method})=>{calls.push(method);if(!(method in values))throw Error('unexpected '+method);return values[method];}};}
+test('fee review reads balance and never sends',async()=>{const p=provider();assert.equal((await api.estimate(p,tx)).estimatedFeeWei,'512');assert(!p.calls.includes('eth_sendTransaction'));});
+test('zero balance blocks before gas estimation',async()=>{const p=provider({eth_getBalance:'0x0'});await assert.rejects(api.estimate(p,tx),/Insufficient/);assert(!p.calls.includes('eth_estimateGas'));});
+test('wrong chain and account rejected',async()=>{await assert.rejects(api.estimate(provider({eth_chainId:'0x1'}),tx));await assert.rejects(api.estimate(provider({eth_accounts:[contract]}),tx));});
+test('pending receipt stays pending',async()=>assert.equal(await api.receipt(provider({eth_getTransactionReceipt:null}),tx,id),null));
+test('matching receipt and runtime confirmed',async()=>assert.equal(await api.receipt(provider(),tx,id),contract));
+test('failed receipt and wrong calldata rejected',async()=>{await assert.rejects(api.receipt(provider({eth_getTransactionReceipt:{transactionHash:id,from,to:null,status:'0x0',contractAddress:contract}}),tx,id));await assert.rejects(api.receipt(provider({eth_getTransactionByHash:{hash:id,from,to:null,input:'0xff',value:'0x0',blockHash:block}}),tx,id));});
+test('empty runtime rejected',async()=>assert.rejects(api.receipt(provider({eth_getCode:'0x'}),tx,id)));

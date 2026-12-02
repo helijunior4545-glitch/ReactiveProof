@@ -211,6 +211,7 @@
  function syncHandoff(){
   if(prepare)prepare.disabled=busy||!report;
   if(!handoff||!handoffExport||!handoffStatus)return;
+  document.dispatchEvent(new CustomEvent('reactive:plan',{detail:!busy&&report?JSON.parse(JSON.stringify(report)):null}));
   handoffExport.disabled=busy||!report;
   handoff.hidden=!report;
   handoffStatus.textContent=report?'Validated plan available — not deployed':'Run a preview or save a valid workflow in the builder to prepare its local handoff.';
