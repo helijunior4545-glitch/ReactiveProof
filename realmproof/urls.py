@@ -11,7 +11,7 @@ from studio.reactive_events import query_events
 from studio.reactive_trace import discover_trace
 from studio.reactive_readiness import deployment_readiness
 from studio.reactive_workflows import workflow_plans
-from studio.reactive_public_evidence import WorkbenchView, public_evidence
+from studio.reactive_public_evidence import LandingView, WorkbenchView, public_evidence
 
 from studio.reactive_accounts import account_rules, account_rule
 
@@ -34,7 +34,7 @@ urlpatterns = [
     path('studio/api/account/rules/<uuid:pk>/', account_rule, name='reactive_account_rule'),
     path('studio/api/rules/', rules, name='reactive_rules'),
     path("admin/", admin.site.urls),
-    path("", TemplateView.as_view(template_name="reactive/home.html"), name="reactive_home"),
+    path("", LandingView.as_view(), name="reactive_home"),
     path("studio/", WorkbenchView.as_view(), name="reactive_studio"),
     path("studio/health/", health, name="reactive_health"),
 ]

@@ -49,6 +49,22 @@ class ReactiveUITests(SimpleTestCase):
             manifest.write_text('{"schema":"reactiveproof.public-execution.v1","execution":null}')
             with patch("studio.reactive_public_evidence.MANIFEST",manifest):
                 self.assertContains(self.client.get("/studio/"),"No real execution evidence published yet.")
+                self.assertNotContains(self.client.get("/"),"One event. Three chains.")
                 result=self.client.get("/studio/api/public-evidence/").json()
                 self.assertEqual(result["status"],"not_published")
                 self.assertIsNone(result["execution"])
+
+    def test_published_execution_entry_points(self):
+        from unittest.mock import patch
+        with patch("studio.reactive_evidence.rpc",side_effect=AssertionError("Guest views must not query RPC")) as rpc:
+            landing=self.client.get("/")
+            self.assertContains(landing,"One event. Three chains.")
+            self.assertContains(landing,'href="/studio/#verify"')
+            page=self.client.get("/studio/")
+            self.assertContains(page,"Correlation verified in snapshot")
+            self.assertContains(page,"3/3 receipts matched")
+            self.assertContains(page,"RAW VALUE RECORDED")
+            self.assertContains(page,"https://sepolia.basescan.org/tx/0x048c3e027f2c849e52ee816ba560dd43fa3efba9107a809060dc33e77c0cb52e")
+            self.assertContains(page,"https://sepolia.uniscan.xyz/tx/0xaad2eb1bf28b537a379fac8e405c2b76021392ab086c76732f68b20d2ae0c885")
+            self.assertNotContains(page,'id="trace-discovery"')
+            rpc.assert_not_called()

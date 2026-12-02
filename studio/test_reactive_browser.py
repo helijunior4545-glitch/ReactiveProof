@@ -172,3 +172,17 @@ class WorkbenchBrowserTests(StaticLiveServerTestCase):
         expect(page.locator('#trace-discovery-results [data-status=not_found_in_window]')).to_have_count(2)
         expect(page.locator("#trace-discovery-export")).to_be_enabled()
         self.assert_no_errors()
+
+    def test_public_proof_path_mobile(self):
+        page=self.page
+        page.set_viewport_size({"width":390,"height":844})
+        page.goto(self.live_server_url+"/")
+        expect(page.locator(".proof-summary")).to_be_visible()
+        page.locator(".proof-summary a").click()
+        expect(page).to_have_url(self.live_server_url+"/studio/#verify")
+        expect(page.locator(".public-execution")).to_be_visible()
+        expect(page.locator(".public-execution .trace-stage")).to_have_count(3)
+        expect(page.locator(".proof-result")).to_contain_text("3/3 receipts matched")
+        self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"),392)
+        expect(page.locator("#trace-discovery")).to_have_count(0)
+        self.assert_no_errors()

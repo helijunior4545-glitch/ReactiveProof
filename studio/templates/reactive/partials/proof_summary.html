@@ -1,0 +1,7 @@
+{% if public_evidence.execution %}
+<section class="proof-summary" aria-label="First verified testnet execution">
+  <div class="proof-summary-copy"><div class="eyebrow"><span class="dot"></span> FIRST TESTNET RUN / ARCHIVED EVIDENCE</div><h2>One event. Three chains.</h2><p>Signal received, condition evaluated, alert recorded. All three receipts correlate to the same event.</p><a class="button" href="{% url 'reactive_studio' %}#verify"{% if proof_in_workbench %} data-wb-link="evidence"{% endif %}>Explore execution evidence ↗</a></div>
+  <div class="proof-metrics"><div><small>RECEIPTS MATCHED</small><strong>{{ public_evidence.execution.stages|length }}/3</strong></div><div><small>RAW THRESHOLD</small><strong>{{ public_evidence.execution.minimum_raw }}</strong></div><div><small>RAW VALUE RECORDED</small><strong class="accent">{{ public_evidence.execution.value_raw }}</strong></div></div>
+  <p class="proof-caption">Operator-exported snapshot · correlation rechecked locally · no live RPC claim.</p>
+</section>
+{% endif %}

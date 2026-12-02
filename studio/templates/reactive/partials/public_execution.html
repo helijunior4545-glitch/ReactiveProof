@@ -1,2 +1,23 @@
-<section class="panel public-execution" aria-label="Public execution evidence"><div class="eyebrow">PUBLIC DEMONSTRATION / NO SIGN-IN</div><h2>Execution evidence</h2>
-{% if public_evidence.execution %}<p>Published receipt snapshot · event correlation checked against archived data. This is not a live RPC query.</p><div class="trace-timeline">{% for stage in public_evidence.execution.stages %}<article class="trace-stage" data-status="success"><strong>{{ stage.stage|title }} · {{ stage.chain_id }}</strong><small>CONTRACT</small><code>{{ stage.contract }}</code><small>TRANSACTION</small><code>{{ stage.transaction }}</code><small>BLOCK {{ stage.block }}</small></article>{% endfor %}</div><p>Event ID</p><code class="trace-id">{{ public_evidence.execution.event_id }}</code><p>Matched raw amount: {{ public_evidence.execution.value_raw }}</p><p>{{ public_evidence.execution.limitation }}</p><a class="button" href="{% url 'reactive_public_evidence' %}">View public JSON ↗</a>{% elif public_evidence.status == "not_published" %}<div class="notice">No real execution evidence published yet.</div><p>The three testnet transaction hashes will appear here only after an operator exports and publishes a correlated receipt snapshot. Simulation results are never shown as live executions.</p>{% else %}<div class="notice">Public evidence is currently unavailable.</div>{% endif %}</section>
+<section class="panel public-execution" aria-label="Public execution evidence">
+  <div class="eyebrow">PUBLIC DEMONSTRATION / NO SIGN-IN</div><h2>Execution evidence</h2>
+  {% if public_evidence.execution %}
+  <div class="proof-result"><span class="proof-tag">✓ Correlation verified in snapshot</span><strong>{{ public_evidence.execution.stages|length }}/3 receipts matched</strong></div>
+  <p>Published receipt snapshot · event correlation checked against archived data. This is not a live RPC query.</p>
+  <div class="trace-timeline">{% for stage in public_evidence.execution.stages %}
+    <article class="trace-stage" data-status="success"><small>0{{ forloop.counter }} / {{ stage.stage|upper }}</small>
+      <strong>{% if stage.stage == "origin" %}Base Sepolia{% elif stage.stage == "reaction" %}Reactive Lasna{% else %}Unichain Sepolia{% endif %}</strong>
+      <span>Chain {{ stage.chain_id }} · receipt successful</span>
+      <small>CONTRACT</small><code>{{ stage.contract }}</code><small>TRANSACTION</small><code>{{ stage.transaction }}</code><small>BLOCK {{ stage.block }}</small>
+      {% if stage.stage == "origin" %}<a class="button" href="https://sepolia.basescan.org/tx/{{ stage.transaction }}" rel="noopener noreferrer">View transaction ↗</a>
+      {% elif stage.stage == "reaction" %}<a class="button" href="https://lasna.reactscan.net/" rel="noopener noreferrer">Open Reactscan ↗</a><span>Search using the transaction hash above.</span>
+      {% else %}<a class="button" href="https://sepolia.uniscan.xyz/tx/{{ stage.transaction }}" rel="noopener noreferrer">View transaction ↗</a>{% endif %}
+    </article>
+  {% endfor %}</div>
+  <p>Event ID</p><code class="trace-id">{{ public_evidence.execution.event_id }}</code>
+  <p class="proof-amount">Matched raw amount: {{ public_evidence.execution.value_raw }} · threshold: {{ public_evidence.execution.minimum_raw }}</p>
+  <p>Watched wallet</p><code>{{ public_evidence.execution.wallet }}</code>
+  <p class="proof-caption">{{ public_evidence.execution.limitation }}</p>
+  <div class="actions"><a class="button" href="{% url 'reactive_public_evidence' %}">View public JSON ↗</a><a class="button" href="https://github.com/helijunior4545-glitch/ReactiveProof/blob/main/studio/public_execution.json">Inspect archived receipts ↗</a></div>
+  {% elif public_evidence.status == "not_published" %}<div class="notice">No real execution evidence published yet.</div><p>The three testnet transaction hashes will appear here only after an operator exports and publishes a correlated receipt snapshot. Simulation results are never shown as live executions.</p>
+  {% else %}<div class="notice">Public evidence is currently unavailable.</div>{% endif %}
+</section>

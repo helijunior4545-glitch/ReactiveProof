@@ -95,3 +95,10 @@ class WorkbenchView(TemplateView):
         context["workflow_catalog"]=WORKFLOW_CATALOG
         context["public_evidence"]=load_public()
         return context
+
+class LandingView(TemplateView):
+    template_name="reactive/home.html"
+    def get_context_data(self, **kwargs):
+        context=super().get_context_data(**kwargs)
+        context["public_evidence"]=load_public()
+        return context
