@@ -42,6 +42,7 @@ export AUTOMATION_KIND=signal TRANSFER_DIRECTION=
 bash scripts/check-wiring.sh --before-activation
 # Match actual deployment calldata to current compiled creation bytecode + constructor arguments.
 # This also distinguishes the three contracts even when their addresses are identical.
+mismatches=0
 for stage in origin reactor destination; do
   case "$stage" in
     origin) rpc="$ORIGIN_RPC"; contract=src/Origin.sol:Origin; args=0x ;;
@@ -52,14 +53,11 @@ for stage in origin reactor destination; do
   esac
   bytecode=$(forge inspect "$contract" bytecode)
   tx=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["transactionHash"])' "$old/$stage.json")
-  cast tx "$tx" --rpc-url "$rpc" --json > "$tmp/$stage.tx.json"
-  python3 - "$tmp/$stage.tx.json" "${bytecode}${args#0x}" <<'PY'
-import json,sys
-d=json.load(open(sys.argv[1]))
-if str(d.get("input","")).lower()!=sys.argv[2].lower():
-    raise SystemExit("Creation calldata differs from local compiled contract")
-PY
+  # Read the canonical transaction object rather than cast tx's presentation.
+  cast rpc --rpc-url "$rpc" eth_getTransactionByHash "$tx" > "$tmp/$stage.tx.json"
+  python3 scripts/check_creation_input.py "$stage" "$tmp/$stage.tx.json" "$tx" "$SIGNER_ADDRESS" "$bytecode" "$args" || mismatches=1
 done
+[[ "$mismatches" == 0 ]] || { echo "Creation verification failed; no activation sent" >&2; exit 1; }
 echo "===== THREE CREATIONS VERIFIED; REACTOR NOT ACTIVATED ====="
 if [[ "$mode" != --activate ]]; then
   echo "Read-only recovery complete. No transaction sent."
