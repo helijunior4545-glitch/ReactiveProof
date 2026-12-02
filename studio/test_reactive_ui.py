@@ -32,6 +32,13 @@ class ReactiveUITests(SimpleTestCase):
         self.assertNotContains(response,'id="event-query"')
         self.assertNotContains(response,'id="receipt-inspector"')
 
+    def test_judge_shortcut_and_collapsed_advanced_tools(self):
+        response=self.client.get("/studio/")
+        for control in ("wf-quick-preview","legacy-builder","local-cli-deployment","proof-verification-scope"):
+            self.assertContains(response,'id="'+control+'"',count=1)
+        self.assertContains(response,"Run Signal example")
+        self.assertContains(response,"Advanced: Local CLI Deployment")
+
     def test_catalog_in_primary_workbench(self):
         response=self.client.get("/studio/")
         for item in ("deposit","outgoing","signal"):
@@ -168,7 +175,7 @@ class ReactiveUITests(SimpleTestCase):
 
     def test_release_marker(self):
         for path in ("/","/studio/"):
-            self.assertContains(self.client.get(path),'<meta name="reactiveproof-release" content="9.5.3">',count=1)
+            self.assertContains(self.client.get(path),'<meta name="reactiveproof-release" content="10.0.0">',count=1)
 
     def test_workspace_identity_and_inline_preview(self):
         for path in ("/","/studio/"):

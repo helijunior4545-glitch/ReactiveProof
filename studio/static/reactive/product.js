@@ -270,7 +270,7 @@
  let comparisonRevision=0;
  function clearComparison(){comparisonRevision++;compareStatus.textContent='';compareResults.replaceChildren();}
  function syncCompare(){compare.disabled=busy||!baseline.value;baseline.disabled=busy;}
- function setBusy(value){busy=value;form.setAttribute("aria-busy",String(value));status.dataset.busy=String(value);save.disabled=submit.disabled=value;if(importer)importer.disabled=value;syncCompare();syncHandoff();}
+ function setBusy(value){busy=value;form.setAttribute("aria-busy",String(value));status.dataset.busy=String(value);save.disabled=submit.disabled=value;if(importer)importer.disabled=value;const quick=document.querySelector('#wf-quick-preview');if(quick)quick.disabled=value;syncCompare();syncHandoff();}
  baseline.addEventListener('change',()=>{clearComparison();syncCompare();});
  compare.addEventListener('click',async()=>{
   if(busy||!baseline.value)return;
@@ -378,13 +378,14 @@
  document.querySelector('#handoff-back')?.addEventListener('click',()=>showHandoffStep('plan',true));
  document.querySelector('#handoff-funding')?.addEventListener('click',()=>showHandoffStep('fund',true));
  document.querySelector('#handoff-fund-back')?.addEventListener('click',()=>{if(report)showHandoffStep('export',true);else {const tab=document.querySelector('.wb-tabs [data-wb-link="build"]');if(tab)tab.click();}});
- if(prepare)prepare.addEventListener('click',()=>{if(!report||busy)return;const tab=document.querySelector('.wb-tabs [data-wb-link="manage"]');if(tab)tab.click();showHandoffStep('plan');const heading=document.querySelector('#deployment-title');if(heading){heading.focus({preventScroll:true});heading.scrollIntoView({block:'start'});}});
+ if(prepare)prepare.addEventListener('click',()=>{if(!report||busy)return;const tab=document.querySelector('.wb-tabs [data-wb-link="manage"]');if(tab)tab.click();const local=document.querySelector('#local-cli-deployment');if(local)local.open=report.kind!=='signal';showHandoffStep('plan');const heading=document.querySelector('#deployment-title');if(heading){heading.focus({preventScroll:true});heading.scrollIntoView({block:'start'});}});
  for(const card of cards)card.addEventListener('click',()=>{
   if(busy)return;
   if((activeId||fields.wallet.value||fields.token.value)&&!window.confirm('Start a new draft with this template? Save any current changes first.'))return;
   load(null);fields.name.value=card.dataset.name;fields.kind.value=card.dataset.kind;fields.minimum.value=card.dataset.minimum;fields.sample.value=card.dataset.sample;
   dirty();markTemplate(card.dataset.templateId);selectNode('trigger');status.textContent='Template loaded — enter your public addresses';fields.wallet.focus();
  });
+ const quick=document.querySelector('#wf-quick-preview');if(quick)quick.addEventListener('click',()=>{if(busy)return;if((activeId||revision>0)&&!window.confirm('Start a new example simulation? Save any current changes first.'))return;load(null);fields.name.value='Example Signal simulation';fields.kind.value='signal';fields.wallet.value='0x'+'11'.repeat(20);fields.minimum.value='100';fields.sample.value='150';dirty();selectNode('trigger');run('preview');});
  const example=document.querySelector('#wf-example');if(example)example.addEventListener('click',()=>{if(busy)return;load(null);fields.name.value='Example wallet alert';fields.kind.value='incoming';fields.wallet.value='0x'+'11'.repeat(20);fields.token.value='0x'+'22'.repeat(20);fields.minimum.value='100';fields.sample.value='150';dirty();status.textContent='Fictional example loaded — run preview';});
  const proof=document.querySelector('#wf-proof-example');
  if(proof)proof.addEventListener('click',()=>{

@@ -7,7 +7,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 
 BASE = os.environ.get("REACTIVE_ACCEPTANCE_BASE", "https://p-0c87d8c871ce4927a8527f3a52bac0a8.lojasnova.com.br").rstrip("/")
-RELEASE = "9.5.3"
+RELEASE = "10.0.0"
 OUTPUT = Path(os.environ.get("REACTIVE_ACCEPTANCE_OUTPUT", "hosted-screenshots"))
 
 def check(browser, name, width, height):
@@ -48,6 +48,8 @@ def check(browser, name, width, height):
         expect(page.locator("#wf-export")).to_be_enabled()
         page.screenshot(path=str(OUTPUT / (name + "-matched.png")), full_page=True)
         page.locator("#wf-prepare").click()
+        expect(page.locator("#handoff-details")).to_be_hidden()
+        page.locator("#local-cli-deployment summary").click()
         expect(page.locator("#handoff-details")).to_be_visible()
         expect(page.locator("#handoff-example-warning")).to_be_visible()
         expect(page.locator("#handoff-minimum")).to_have_text("100")

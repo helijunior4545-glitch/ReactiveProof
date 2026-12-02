@@ -51,6 +51,36 @@ class WorkbenchBrowserTests(StaticLiveServerTestCase):
         expect(self.page.locator("#wf-status")).to_have_text("Condition matched" if matched else "Condition not matched")
         expect(self.page.locator("#wf-boundaries")).to_be_visible()
 
+    def test_quick_signal_preview_and_progressive_deployment(self):
+        page=self.page
+        for width,height in ((1366,768),(390,844)):
+            page.set_viewport_size({"width":width,"height":height})
+            page.goto(self.live_server_url+"/studio/")
+            expect(page.locator("#wf-quick-preview")).to_be_visible()
+            page.locator("#wf-quick-preview").click()
+            expect(page.locator("#wf-status")).to_have_text("Condition matched")
+            expect(page.locator("#wf-form [name=kind]")).to_have_value("signal")
+            expect(page.locator("#wf-form [name=wallet]")).to_have_value("0x"+"11"*20)
+            expect(page.locator("#wf-form")).to_have_attribute("aria-busy","false")
+            expect(page.locator("#wf-prepare")).to_be_enabled()
+            page.locator(".wb-public-status [data-wb-link=evidence]").click()
+            expect(page.locator(".execution-count")).to_contain_text("3/3")
+            expect(page.locator("#proof-verification-scope")).not_to_have_attribute("open","")
+            page.locator("#proof-verification-scope summary").click()
+            expect(page.locator("#proof-verification-scope .proof-caption")).to_be_visible()
+            page.locator(".wb-tabs [data-wb-link=manage]").click()
+            expect(page.locator("#origin-deploy")).to_be_visible()
+            expect(page.locator("#handoff-details")).to_be_hidden()
+            expect(page.locator("#builder")).to_be_hidden()
+            expect(page.locator("#origin-send")).to_be_disabled()
+            page.locator("#local-cli-deployment summary").click()
+            expect(page.locator("#handoff-example-warning")).to_be_visible()
+            page.locator("#legacy-builder summary").click()
+            expect(page.locator("#builder")).to_be_visible()
+            self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"),width+2)
+            self.assertEqual(self.session_drafts(page),[])
+        self.assert_no_errors()
+
     def test_guest_preview_export_and_drafts(self):
         self.open_workbench()
         page=self.page
