@@ -313,3 +313,26 @@ class WorkbenchBrowserTests(StaticLiveServerTestCase):
         page.locator('#wf-form [name=minimum]').fill("152")
         expect(page.locator("#wf-compare-results")).to_be_empty()
         self.assert_no_errors()
+
+    def test_landing_demo_threshold_and_reset(self):
+        page=self.page
+        page.set_viewport_size({"width":390,"height":844})
+        page.goto(self.live_server_url+"/")
+        requests=[]
+        page.on("request",lambda req:requests.append(req.url))
+        expect(page.locator("#demo-verdict")).to_have_text("Automation would trigger.")
+        slider=page.locator("#demo-threshold")
+        slider.focus()
+        slider.press("End")
+        expect(page.locator("#demo-action")).to_have_text("No callback")
+        expect(page.locator("#demo-verdict")).to_have_text("Automation would not trigger.")
+        page.locator("#demo-sample").focus()
+        page.locator("#demo-sample").press("End")
+        expect(page.locator("#demo-expression")).to_have_text("300 ≥ 300")
+        expect(page.locator("#demo-verdict")).to_have_text("Automation would trigger.")
+        page.locator("#demo-reset").click()
+        expect(page.locator("#demo-expression")).to_have_text("150 ≥ 100")
+        self.assertEqual(requests,[])
+        self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"),392)
+        expect(page.locator(".proof-summary")).to_be_visible()
+        self.assert_no_errors()

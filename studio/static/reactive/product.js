@@ -456,3 +456,19 @@
   }catch{if(current===revision)status.textContent='Readiness lookup unavailable';}finally{submit.disabled=false;}
  });
 })();
+
+// V7.1: bounded, local-only illustrative simulation; no RPC or persistence.
+(() => {
+ const root=document.querySelector('#try');if(!root)return;
+ const sample=root.querySelector('#demo-sample'),threshold=root.querySelector('#demo-threshold');
+ const set=(id,value)=>{root.querySelector(id).textContent=value;};
+ function render(){
+  const value=Number(sample.value),minimum=Number(threshold.value),matched=value>=minimum,state=matched?'matched':'blocked';
+  set('#demo-sample-value',value);set('#demo-threshold-value',minimum);set('#demo-origin',value+' raw units');
+  set('#demo-condition',matched?'Condition matched':'Condition not matched');set('#demo-expression',value+(matched?' ≥ ':' < ')+minimum);
+  set('#demo-action',matched?'Record alert':'No callback');set('#demo-verdict',matched?'Automation would trigger.':'Automation would not trigger.');
+  for(const id of ['#demo-reaction','#demo-destination','#demo-verdict'])root.querySelector(id).dataset.state=state;
+ }
+ sample.addEventListener('input',render);threshold.addEventListener('input',render);
+ root.querySelector('#demo-reset').addEventListener('click',()=>{sample.value='150';threshold.value='100';render();});render();
+})();

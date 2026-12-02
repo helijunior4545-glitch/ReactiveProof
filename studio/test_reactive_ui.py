@@ -142,3 +142,10 @@ class ReactiveUITests(SimpleTestCase):
         self.assertNotIn(b"not-public",archive)
         self.assertNotIn(b"not-public",report)
         self.assertEqual(json.loads(archive)["schema"],"reactiveproof.public-execution.v1")
+
+    def test_landing_interactive_demo_is_public(self):
+        response=self.client.get("/")
+        for control in ("demo-sample","demo-threshold","demo-reset","demo-verdict"):
+            self.assertContains(response,'id="'+control+'"',count=1)
+        self.assertContains(response,"SIMULATION ONLY")
+        self.assertContains(response,"No transaction submitted.")
