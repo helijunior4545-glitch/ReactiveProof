@@ -82,7 +82,9 @@ deploy() {
   tx=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["transactionHash"])' "$DEPLOYMENT_DIR/$label.json")
   cast receipt "$tx" --rpc-url "$rpc" --json > "$DEPLOYMENT_DIR/$label.receipt.json"
   python3 scripts/check_deployment_receipt.py "$DEPLOYMENT_DIR/$label.receipt.json" "$tx" "$SIGNER_ADDRESS" "$address"
-  [[ "$(cast code "$address" --rpc-url "$rpc")" != 0x ]]
+  local runtime
+  runtime=$(cast code "$address" --rpc-url "$rpc")
+  [[ "$runtime" =~ ^0x([0-9a-fA-F]{2})+$ ]] || { echo "$label: receipt validated but latest RPC has no runtime bytecode; do not redeploy" >&2; return 1; }
   printf '%s\n' "$address"
 }
 if [[ "$AUTOMATION_KIND" == erc20_transfer ]]; then

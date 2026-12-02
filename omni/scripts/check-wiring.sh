@@ -52,7 +52,12 @@ case "${AUTOMATION_KIND:-signal}" in
 esac
 getter originChain "$OMNI_RPC" "$REACTOR_ADDRESS" 'originChain()(uint256)' 84532
 getter destinationChain "$OMNI_RPC" "$REACTOR_ADDRESS" 'destinationChain()(uint256)' 1301
-getter recipient "$OMNI_RPC" "$REACTOR_ADDRESS" 'recipient()(address)' "$DESTINATION_ADDRESS"
+case "${1:-}" in
+  "") expected_recipient="$DESTINATION_ADDRESS" ;;
+  --before-activation) expected_recipient=0x0000000000000000000000000000000000000000 ;;
+  *) echo "Unknown wiring check mode" >&2; exit 1 ;;
+esac
+getter recipient "$OMNI_RPC" "$REACTOR_ADDRESS" 'recipient()(address)' "$expected_recipient"
 getter system "$OMNI_RPC" "$REACTOR_ADDRESS" 'systemAddress()(address)' 0x8888888888888888888888888888888888888888
 getter reactor "$DESTINATION_RPC" "$DESTINATION_ADDRESS" 'reactor()(address)' "$REACTOR_ADDRESS"
 getter proxy "$DESTINATION_RPC" "$DESTINATION_ADDRESS" 'proxy()(address)' 0x775c9B990ADe401060B78D0e98684eEf8d2466C1

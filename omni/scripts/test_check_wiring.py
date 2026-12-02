@@ -27,7 +27,7 @@ elif a[0]=='call':
     if key==os.environ.get('BAD_GETTER'):
         print('0')
     else:
-        print(os.environ[mapping[key]] if key in mapping else values[key])
+        print('0x'+'00'*20 if key=='recipient' and os.environ.get('UNACTIVATED') else os.environ[mapping[key]] if key in mapping else values[key])
 else:
     sys.exit(2)
 """)
@@ -35,9 +35,12 @@ else:
             env=dict(os.environ,PATH=tmp+os.pathsep+os.environ['PATH'],ORIGIN_RPC='origin',OMNI_RPC='omni',DESTINATION_RPC='destination',THRESHOLD='100')
             for i,key in enumerate(('ORIGIN_ADDRESS','REACTOR_ADDRESS','DESTINATION_ADDRESS','SIGNER_ADDRESS','WATCHED_USER'),1):
                 env[key]='0x'+format(i,'040x')
-            def run(**extra):
-                return subprocess.run(['bash',str(SCRIPT)],env=dict(env,**extra),capture_output=True,text=True)
+            def run(*args,**extra):
+                return subprocess.run(['bash',str(SCRIPT),*args],env=dict(env,**extra),capture_output=True,text=True)
             self.assertEqual(run().returncode,0)
+            self.assertEqual(run('--before-activation',UNACTIVATED='1').returncode,0)
+            self.assertNotEqual(run('--before-activation').returncode,0)
+            self.assertNotEqual(run(UNACTIVATED='1').returncode,0)
             self.assertEqual(run(AUTOMATION_KIND='erc20_transfer',TRANSFER_DIRECTION='incoming').returncode,0)
             self.assertEqual(run(AUTOMATION_KIND='erc20_transfer',TRANSFER_DIRECTION='outgoing',MOCK_INCOMING='false').returncode,0)
             self.assertNotEqual(run(AUTOMATION_KIND='erc20_transfer',TRANSFER_DIRECTION='outgoing').returncode,0)
