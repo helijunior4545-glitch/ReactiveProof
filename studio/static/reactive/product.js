@@ -205,6 +205,24 @@
  const fields=form.elements, status=document.querySelector('#wf-status'),result=document.querySelector('#wf-result'),trace=document.querySelector('#wf-trace'),save=document.querySelector('#wf-save'),exp=document.querySelector('#wf-export'),submit=form.querySelector('[type=submit]'),drafts=document.querySelector('#wf-drafts');
  const names={signal:'Origin signal',incoming:'Incoming ERC-20',outgoing:'Outgoing ERC-20'};
  let activeId='',report=null,revision=0,busy=false;
+ const prepare=document.querySelector('#wf-prepare'),handoff=document.querySelector('#handoff-details'),handoffStatus=document.querySelector('#handoff-status'),handoffExport=document.querySelector('#handoff-export');
+ function syncHandoff(){
+  if(prepare)prepare.disabled=busy||!report;
+  if(!handoff||!handoffExport||!handoffStatus)return;
+  handoffExport.disabled=busy||!report;
+  handoff.hidden=!report;
+  handoffStatus.textContent=report?'Validated plan available — not deployed':'Run a preview or save a valid workflow in the builder to prepare its local handoff.';
+  if(!report)return;
+  for(const [id,value] of Object.entries({name:report.name,kind:names[report.kind],minimum:report.minimum,wallet:report.wallet,token:report.token||''})){
+   document.querySelector('#handoff-'+id).textContent=value;
+  }
+  document.querySelector('#handoff-token-row').hidden=!report.token;
+ }
+ function downloadPlan(){
+  if(!report||busy)return;
+  const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));
+  const a=document.createElement('a');a.href=url;a.download='reactiveproof-workflow.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ }
  const boundaries=document.querySelector('#wf-boundaries'), boundaryRows=document.querySelector('#wf-boundary-rows'), cards=[...form.querySelectorAll('[data-template-id]')];
  function clearBoundaries(){if(boundaries)boundaries.hidden=true;if(boundaryRows)boundaryRows.replaceChildren();}
  function markTemplate(id){for(const card of cards)card.setAttribute('aria-pressed',String(card.dataset.templateId===id));}
@@ -219,14 +237,14 @@
   document.querySelector('#wf-trigger-summary').textContent=fields.wallet.value||'Select watched wallet';
   document.querySelector('#wf-min-summary').textContent='≥ '+fields.minimum.value+' raw units';
  }
- function dirty(){revision++;report=null;exp.disabled=true;result.textContent='';trace.replaceChildren();clearBoundaries();markTemplate('');status.textContent='Unsaved changes';update();}
+ function dirty(){revision++;report=null;exp.disabled=true;result.textContent='';trace.replaceChildren();clearBoundaries();markTemplate('');status.textContent='Unsaved changes';update();syncHandoff();}
  function load(d){
   activeId=d?d.id:'';
   const p=d?d.plan:{name:'My automation',kind:'signal',wallet:'',token:'',minimum:'100',sample:'150'};
   for(const name of ['name','kind','wallet','token','minimum','sample'])fields[name].value=p[name];
   dirty();selectNode('trigger');status.textContent=d?'Draft loaded — run preview':'New workflow';
  }
- function setBusy(value){busy=value;save.disabled=submit.disabled=value;}
+ function setBusy(value){busy=value;save.disabled=submit.disabled=value;syncHandoff();}
  async function request(data){
   const response=await fetch(form.dataset.url,{method:data?'POST':'GET',body:data||undefined,credentials:'same-origin',cache:'no-store'});
   const payload=await response.json();if(!response.ok)throw Error(payload.error||JSON.stringify(payload.errors||{}));return payload;
@@ -285,7 +303,9 @@
  for(const button of document.querySelectorAll('.library-item[data-kind]'))button.addEventListener('click',()=>{fields.kind.value=button.dataset.kind;dirty();selectNode('trigger');});
  form.addEventListener('input',dirty);form.addEventListener('submit',e=>{e.preventDefault();run('preview');});
  save.addEventListener('click',()=>run('save'));document.querySelector('#wf-new').addEventListener('click',()=>{if(!busy)load(null);});
- exp.addEventListener('click',()=>{if(!report)return;const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='reactiveproof-workflow.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
+ exp.addEventListener('click',downloadPlan);
+ if(handoffExport)handoffExport.addEventListener('click',downloadPlan);
+ if(prepare)prepare.addEventListener('click',()=>{if(!report||busy)return;const tab=document.querySelector('.wb-tabs [data-wb-link="manage"]');if(tab)tab.click();});
  for(const card of cards)card.addEventListener('click',()=>{
   if(busy)return;
   if((activeId||fields.wallet.value||fields.token.value)&&!window.confirm('Start a new draft with this template? Save any current changes first.'))return;

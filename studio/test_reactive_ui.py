@@ -77,3 +77,11 @@ class ReactiveUITests(SimpleTestCase):
         self.assertContains(response,'data-minimum="100"')
         self.assertContains(response,'data-sample="150"')
         self.assertContains(response,"This is not your wallet, a transaction replay or an activation.")
+
+    def test_local_handoff_initially_locked(self):
+        response=self.client.get("/studio/")
+        self.assertContains(response,'id="wf-prepare" disabled',count=1)
+        self.assertContains(response,'id="handoff-details" hidden',count=1)
+        self.assertContains(response,'id="handoff-export" disabled',count=1)
+        self.assertContains(response,'python3 omni/scripts/import_workflow.py')
+        self.assertNotContains(response,'name="private_key"')
