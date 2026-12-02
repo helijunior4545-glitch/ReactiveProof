@@ -2,7 +2,7 @@
 
 ## Provenance and scope
 
-The local operator provided the CLI outputs for deployment recovery, exact creation-input checks, activation, the Signal receipt, contract-state queries and the successful three-receipt correlation on 2026-12-01/02 (local/UTC). The [trace report](evidence/first-signal-trace.json) transcribes the operator's actual final CLI JSON. It is not synthesized receipt data. The CLI also reported successful export of a public receipt snapshot; that file has not yet been imported into this repository. Independent RPC review and finality are not claimed.
+The local operator provided the CLI outputs for deployment recovery, exact creation-input checks, activation, the Signal receipt, contract-state queries and the successful three-receipt correlation on 2026-12-01/02 (local/UTC). The [trace report](evidence/first-signal-trace.json) transcribes the operator's actual final CLI JSON. It is not synthesized receipt data. The original operator-exported, sanitized [receipt snapshot](../studio/public_execution.json) was supplied and imported unchanged in content for V6.0. The workbench rechecks its correlation on every public evidence read. Independent RPC review and finality are not claimed.
 
 ## Deployment and activation
 

@@ -20,4 +20,8 @@ The Cast transport successfully re-fetched the real origin receipt. The first se
 
 ## First real execution — operator trace matched
 
-See [FIRST_EXECUTION.md](FIRST_EXECUTION.md) and the [reported CLI trace](evidence/first-signal-trace.json). The local operator successfully exported the actual snapshot after correlating all three receipts. The repository-controlled receipt snapshot remains null until that exact exported file is provided and reviewed. Do not reconstruct missing receipt logs from the trace report.
+See [FIRST_EXECUTION.md](FIRST_EXECUTION.md) and the [reported CLI trace](evidence/first-signal-trace.json). The local operator successfully exported the actual snapshot after correlating all three receipts. At this historical stage the repository-controlled receipt snapshot remained null until the original exported file was provided and reviewed.
+
+## V6.0 — published first execution snapshot
+
+The operator supplied the original sanitized export from the matched local trace, now stored in [studio/public_execution.json](../studio/public_execution.json). No missing logs were reconstructed. All three receipt hashes, blocks, watched wallet, event ID, raw value 150 and threshold 100 match the operator trace. The public API and workbench revalidate archived event correlation and do not query live RPC. A regression test covers the actual published manifest, not only synthetic fixtures. The public deployment must be refreshed separately; no new transactions were sent and no consensus finality is claimed.

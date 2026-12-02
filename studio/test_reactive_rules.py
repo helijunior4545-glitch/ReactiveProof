@@ -496,3 +496,37 @@ class TraceWindowTests(TestCase):
         with patch("studio.reactive_trace.scan",return_value={"from_block":"0","to_block":"8","events":[]}):
             with self.assertRaises(ValueError):
                 scan_windows("https://rpc.example",{"blocks":500,"end_block":9},2)
+
+
+class PublishedFirstExecutionTests(TestCase):
+    def test_actual_published_snapshot_and_guest_render(self):
+        import json
+        from pathlib import Path
+        from unittest.mock import patch
+        from studio.reactive_public_evidence import MANIFEST, summarize
+        report_path=Path(__file__).resolve().parents[1]/"docs"/"evidence"/"first-signal-trace.json"
+        trace=json.loads(report_path.read_text())
+        manifest=json.loads(MANIFEST.read_text())
+        result=summarize(manifest)
+        self.assertEqual(result["status"],"published_snapshot")
+        evidence=result["execution"]
+        self.assertTrue(evidence["correlation_verified_in_snapshot"])
+        self.assertFalse(evidence["live_rpc_verified"])
+        self.assertEqual(evidence["event_id"],trace["event_id"])
+        self.assertEqual(evidence["event_id"],"0x5fda43bed4245c47537281df295ef390c9053c636332c848e20130432427842c")
+        self.assertEqual(evidence["value_raw"],"150")
+        self.assertEqual(evidence["minimum_raw"],"100")
+        self.assertEqual(evidence["origin_log_index"],"2")
+        self.assertEqual(evidence["wallet"],trace["correlation"]["wallet"])
+        for actual,expected in zip(evidence["stages"],trace["stages"],strict=True):
+            for key in ("stage","chain_id","transaction","block"):
+                self.assertEqual(actual[key],expected[key])
+        with patch("studio.reactive_evidence.rpc",side_effect=AssertionError("Public evidence must not query RPC")) as rpc:
+            guest=Client()
+            self.assertEqual(guest.get(reverse("reactive_public_evidence")).json(),result)
+            page=guest.get("/studio/")
+            for stage in evidence["stages"]:
+                self.assertContains(page,stage["transaction"])
+            self.assertContains(page,evidence["event_id"])
+            self.assertContains(page,"Matched raw amount: 150")
+            rpc.assert_not_called()
