@@ -167,7 +167,7 @@
   try{
    const response=await fetch(form.dataset.url,{method:'POST',body:new FormData(form),credentials:'same-origin'});
    const data=await response.json();if(current!==revision)return;
-   if(!response.ok||data.status!=='ok'){status.textContent=data.status==='not_configured'?'RPC not configured':data.message||'Query rejected';return;}
+   if(!response.ok||data.status!=='ok'){status.textContent=data.status==='not_configured'?'RPC not configured':data.message||data.error||(data.errors?'Invalid event filters':'Query rejected ('+response.status+')');return;}
    report=data;status.textContent=data.count+' matching events';range.textContent='Blocks '+data.from_block+'–'+data.to_block+' · Chain '+data.chain_id;
    for(const event of data.events){
     const row=document.createElement('article');row.className='event-result';

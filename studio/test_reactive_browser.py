@@ -23,6 +23,8 @@ class WorkbenchBrowserTests(StaticLiveServerTestCase):
         self.page.set_default_timeout(10000)
         self.errors=[]
         self.page.on("pageerror",lambda error:self.errors.append(str(error)))
+        # Django LiveServer shares the in-memory SQLite connection across threads.
+        # Wait for initial workbench requests before interacting with operator forms.
 
     def session_drafts(self,page):
         # Exercise the browser's actual cookie handling and same-origin fetch,
@@ -131,6 +133,8 @@ class WorkbenchBrowserTests(StaticLiveServerTestCase):
         page.locator('[name=password]').fill("browser-local-test-password")
         page.locator('form button[type=submit], form button:not([type])').click()
         expect(page).to_have_url(self.live_server_url+"/studio/")
+        page.wait_for_load_state("networkidle")
+        expect(page.locator("#wf-drafts")).to_have_attribute("data-state","ready")
         wallet="0x"+"4"*40
         origin="0x"+"1"*40
         reactor="0x"+"2"*40
@@ -147,7 +151,10 @@ class WorkbenchBrowserTests(StaticLiveServerTestCase):
             form=page.locator("#event-query")
             form.locator('[name=contract]').fill(origin)
             form.locator('[name=wallet]').fill(wallet)
-            form.locator('button[type=submit]').click()
+            # Capture HTTP status independently of the response body/CDP lifetime.
+            with page.expect_response(lambda r:r.url.endswith("/studio/api/events/") and r.request.method=="POST") as scan_response:
+                form.locator('button[type=submit]').click()
+            self.assertEqual(scan_response.value.status,200)
             expect(page.locator("#event-status")).to_have_text("1 matching events")
             page.get_by_role("button",name="Trace this event").click()
         expect(page.locator("#trace-discovery")).to_be_visible()
@@ -157,7 +164,9 @@ class WorkbenchBrowserTests(StaticLiveServerTestCase):
         trace.locator('[name=reaction_contract]').fill(reactor)
         trace.locator('[name=destination_contract]').fill(dest)
         with patch.dict("os.environ",env),patch("studio.reactive_evidence.rpc",side_effect=[hex(84532),receipt]),patch("studio.reactive_events.rpc",side_effect=[hex(5318007),"0x10",[],hex(1301),"0x10",[]]):
-            trace.locator('button[type=submit]').click()
+            with page.expect_response(lambda r:r.url.endswith("/studio/api/discover-trace/") and r.request.method=="POST") as trace_response:
+                trace.locator('button[type=submit]').click()
+            self.assertEqual(trace_response.value.status,200)
             expect(page.locator("#trace-discovery-status")).to_have_text("Trace incomplete")
         expect(page.locator("#trace-discovery-results")).to_contain_text(event_id)
         expect(page.locator('#trace-discovery-results [data-status=not_found_in_window]')).to_have_count(2)

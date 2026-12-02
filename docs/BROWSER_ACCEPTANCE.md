@@ -15,3 +15,7 @@ Run 46746551590 passed 29 Django, 17 script and 9 Solidity tests; mobile and ope
 
 ## V5.9.3-pre.6 — Empty-session readiness assertion
 Run 46747115613 passed the saved-draft reload and page-owned API persistence assertions. The next assertion incorrectly required an empty zero-height draft container to be visible. The log explicitly shows the element present with data-state=ready. Assert the ready attribute instead, preserving the following independent-session API and empty-list checks, original-session persistence and deletion verification. No runtime changes, no skipped tests. Full CI remains required.
+
+## V5.9.3-pre.11 — isolate LiveServer database connections
+
+Run 46785510696 failed only the operator event browser test with `Query rejected`; the HTTP status was not captured, so the precise rejection is unconfirmed. Use a unique file-backed SQLite test database to eliminate the known shared in-memory connection concurrency hazard, wait for initial draft loading, and assert the actual event/trace HTTP statuses before checking the UI. The UI now distinguishes operator access and filter errors. No assertions removed or test retries added. The recovery script is unchanged.
