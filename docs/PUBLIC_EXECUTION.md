@@ -17,3 +17,7 @@ The operator reported a successful Signal 150, processed(eventId)=true and recor
 ## V5.9.3-pre.15 — bounded historical trace recovery
 
 The Cast transport successfully re-fetched the real origin receipt. The first search found no matching downstream events in the latest 500-block windows, although the operator reported both processed and recorded state true. Use --windows 1..20 and --reaction-end / --destination-end to search older non-overlapping windows independently on each downstream network, stopping at the first nonempty window per stage. Each request still covers at most 500 blocks. The report records total searched bounds, window count and next earlier block. This is not exhaustive beyond the searched range and cannot establish global uniqueness. HTTP discovery remains single-window. Export still requires correlation of all three receipts.
+
+## First real execution — operator trace matched
+
+See [FIRST_EXECUTION.md](FIRST_EXECUTION.md) and the [reported CLI trace](evidence/first-signal-trace.json). The local operator successfully exported the actual snapshot after correlating all three receipts. The repository-controlled receipt snapshot remains null until that exact exported file is provided and reviewed. Do not reconstruct missing receipt logs from the trace report.

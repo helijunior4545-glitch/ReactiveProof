@@ -1,0 +1,58 @@
+{
+  "schema": "reactiveproof.trace-discovery.v1",
+  "status": "matched",
+  "correlation_verified": true,
+  "stages": [
+    {
+      "stage": "origin",
+      "chain_id": 84532,
+      "transaction": "0x048c3e027f2c849e52ee816ba560dd43fa3efba9107a809060dc33e77c0cb52e",
+      "status": "success",
+      "block": "66268388",
+      "log_count": 1
+    },
+    {
+      "stage": "reaction",
+      "chain_id": 5318007,
+      "from_block": "9738079",
+      "to_block": "9738578",
+      "windows_scanned": 1,
+      "search_from_block": "9738079",
+      "search_to_block": "9738578",
+      "next_end_block": "9738078",
+      "transaction": "0x32b3462109de8c79aa59f239705f17ef389db8921e5fc21684e5dfaee37bdd75",
+      "status": "success",
+      "block": "9738567",
+      "log_count": 2
+    },
+    {
+      "stage": "destination",
+      "chain_id": 1301,
+      "from_block": "69322680",
+      "to_block": "69323179",
+      "windows_scanned": 1,
+      "search_from_block": "69322680",
+      "search_to_block": "69323179",
+      "next_end_block": "69322679",
+      "transaction": "0xaad2eb1bf28b537a379fac8e405c2b76021392ab086c76732f68b20d2ae0c885",
+      "status": "success",
+      "block": "69323121",
+      "log_count": 1
+    }
+  ],
+  "limitation": "Bounded RPC search; missing events do not prove callback failure. Receipt correlation does not prove finality, deployed bytecode or callback authenticity.",
+  "event_id": "0x5fda43bed4245c47537281df295ef390c9053c636332c848e20130432427842c",
+  "value_raw": "150",
+  "correlation": {
+    "event_id": "0x5fda43bed4245c47537281df295ef390c9053c636332c848e20130432427842c",
+    "value_raw": "150",
+    "wallet": "0x5dae99038d9bc99448a9f4f5478a88153833b3e7",
+    "origin_log_index": "2",
+    "kind": "signal",
+    "contracts": {
+      "origin": "0x1c489394b83eb251fcceb7c1c75290148d98239e",
+      "reaction": "0x1c489394b83eb251fcceb7c1c75290148d98239e",
+      "destination": "0x1c489394b83eb251fcceb7c1c75290148d98239e"
+    }
+  }
+}
