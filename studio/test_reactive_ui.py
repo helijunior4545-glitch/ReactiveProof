@@ -155,3 +155,12 @@ class ReactiveUITests(SimpleTestCase):
         response=self.client.get("/studio/")
         self.assertContains(response,'id="wf-guided"',count=1)
         self.assertContains(response,'id="wf-guided-result"',count=1)
+
+    def test_public_evidence_outcome_and_disclosure(self):
+        response=self.client.get("/studio/")
+        self.assertContains(response,'class="execution-story"')
+        self.assertContains(response,"One event. One correlated alert.")
+        self.assertContains(response,'class="receipt-details"',count=3)
+        self.assertContains(response,'class="correlation-details"',count=1)
+        self.assertContains(response,"Alert recorded")
+        self.assertContains(response,"not a live RPC check")

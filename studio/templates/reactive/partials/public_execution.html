@@ -3,19 +3,23 @@
   {% if public_evidence.execution %}
   <div class="proof-result"><span class="proof-tag">✓ Correlation verified in snapshot</span><strong>{{ public_evidence.execution.stages|length }}/3 receipts matched</strong></div>
   <p>Published receipt snapshot · event correlation checked against archived data. This is not a live RPC query.</p>
-  <div class="trace-timeline">{% for stage in public_evidence.execution.stages %}
+  <div class="execution-story" aria-label="Recorded execution outcome">
+    <div class="execution-story-head"><div><div class="eyebrow">RECORDED OUTCOME / THREE TESTNETS</div><h3>One event. One correlated alert.</h3><p>Follow the archived evidence from the origin event to the destination callback.</p></div><div class="execution-count"><strong>{{ public_evidence.execution.stages|length }}/3</strong><small>RECEIPTS MATCHED</small></div></div>
+    <dl class="execution-values"><div><dt>Minimum threshold</dt><dd>{{ public_evidence.execution.minimum_raw }}</dd></div><div><dt>Recorded raw value</dt><dd class="accent">{{ public_evidence.execution.value_raw }}</dd></div><div><dt>Archived outcome</dt><dd>Alert recorded</dd></div></dl>
+    <p class="proof-amount">Matched raw amount: {{ public_evidence.execution.value_raw }} · threshold: {{ public_evidence.execution.minimum_raw }}</p>
+  </div>
+  <div class="trace-timeline execution-story-flow">{% for stage in public_evidence.execution.stages %}
     <article class="trace-stage" data-status="success"><small>0{{ forloop.counter }} / {{ stage.stage|upper }}</small>
       <strong>{% if stage.stage == "origin" %}Base Sepolia{% elif stage.stage == "reaction" %}Reactive Lasna{% else %}Unichain Sepolia{% endif %}</strong>
       <span>Chain {{ stage.chain_id }} · receipt successful</span>
-      <small>CONTRACT</small><code>{{ stage.contract }}</code><small>TRANSACTION</small><code>{{ stage.transaction }}</code><small>BLOCK {{ stage.block }}</small>
+      <p class="stage-outcome">{% if stage.stage == "origin" %}✓ Origin event captured{% elif stage.stage == "reaction" %}✓ Reaction correlated{% else %}✓ Alert recorded{% endif %}</p>
+      <details class="receipt-details"><summary>Receipt details</summary><div class="receipt-identifiers"><small>CONTRACT</small><code>{{ stage.contract }}</code><small>TRANSACTION</small><code>{{ stage.transaction }}</code><small>BLOCK {{ stage.block }}</small></div></details>
       {% if stage.stage == "origin" %}<a class="button" href="https://sepolia.basescan.org/tx/{{ stage.transaction }}" rel="noopener noreferrer">View transaction ↗</a>
-      {% elif stage.stage == "reaction" %}<a class="button" href="https://lasna.reactscan.net/" rel="noopener noreferrer">Open Reactscan ↗</a><span>Search using the transaction hash above.</span>
+      {% elif stage.stage == "reaction" %}<a class="button" href="https://lasna.reactscan.net/" rel="noopener noreferrer">Open Reactscan ↗</a><span>Open Receipt details and search using the transaction hash.</span>
       {% else %}<a class="button" href="https://sepolia.uniscan.xyz/tx/{{ stage.transaction }}" rel="noopener noreferrer">View transaction ↗</a>{% endif %}
     </article>
   {% endfor %}</div>
-  <p>Event ID</p><code class="trace-id">{{ public_evidence.execution.event_id }}</code>
-  <p class="proof-amount">Matched raw amount: {{ public_evidence.execution.value_raw }} · threshold: {{ public_evidence.execution.minimum_raw }}</p>
-  <p>Watched wallet</p><code>{{ public_evidence.execution.wallet }}</code>
+  <details class="correlation-details"><summary>How these receipts are connected</summary><p>The correlation check links the origin event, reaction and destination logs using the same derived event identifier and matching parameters.</p><div class="receipt-identifiers"><small>EVENT ID</small><code class="trace-id">{{ public_evidence.execution.event_id }}</code><small>WATCHED WALLET</small><code>{{ public_evidence.execution.wallet }}</code><small>ORIGIN LOG INDEX {{ public_evidence.execution.origin_log_index }}</small></div></details>
   {% if public_evidence.execution.kind == "signal" %}<div class="wb-demo proof-replay"><div><strong>Explore this rule in the builder</strong><p>Load the archived public wallet and raw amounts into a new simulation. This is not your wallet, a transaction replay or an activation.</p></div><button class="button" type="button" id="wf-proof-example" data-wallet="{{ public_evidence.execution.wallet }}" data-minimum="{{ public_evidence.execution.minimum_raw }}" data-sample="{{ public_evidence.execution.value_raw }}">Load proven rule ↗</button></div>{% endif %}
   <p class="proof-caption">{{ public_evidence.execution.limitation }}</p>
   <div class="proof-export"><h3>Take the evidence with you</h3><p>Download a readable report and the correlated receipt archive. The report includes a SHA-256 checksum of the archive. No login or live RPC is required.</p><div class="actions"><a class="button primary" href="{% url 'reactive_execution_report' %}">Download execution report ↓</a><a class="button" href="{% url 'reactive_receipt_archive' %}">Download receipt archive ↓</a></div></div>

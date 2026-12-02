@@ -371,3 +371,22 @@ class WorkbenchBrowserTests(StaticLiveServerTestCase):
             expect(page.locator('#wf-form [name=wallet]')).to_have_value("")
             expect(page.locator("#wf-export")).to_be_disabled()
         self.assert_no_errors()
+
+    def test_public_evidence_progressive_disclosure(self):
+        page=self.page
+        page.set_viewport_size({"width":390,"height":844})
+        page.goto(self.live_server_url+"/studio/#verify")
+        expect(page.locator(".execution-story")).to_be_visible()
+        expect(page.locator(".execution-count")).to_contain_text("3/3")
+        expect(page.locator(".execution-values")).to_contain_text("150")
+        details=page.locator(".public-execution .receipt-details").first
+        expect(details.locator("code").first).to_be_hidden()
+        details.locator("summary").click()
+        expect(details.locator("code").first).to_be_visible()
+        expect(details.locator("code").nth(1)).to_contain_text("0x048c3e027f2c849e52ee816ba560dd43fa3efba9107a809060dc33e77c0cb52e")
+        correlation=page.locator(".correlation-details")
+        expect(correlation.locator("code").first).to_be_hidden()
+        correlation.locator("summary").click()
+        expect(correlation.locator("code").first).to_be_visible()
+        self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"),392)
+        self.assert_no_errors()
