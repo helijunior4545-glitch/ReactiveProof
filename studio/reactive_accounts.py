@@ -1,4 +1,5 @@
 from django.http import JsonResponse
+from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.http import require_http_methods
 from django.db import transaction
@@ -8,6 +9,7 @@ from .reactive_rules import RuleForm
 def serialize(rule):
     return {"id":str(rule.pk),"name":rule.name,"threshold":rule.threshold,"status":rule.status}
 
+@never_cache
 @transaction.atomic
 @csrf_protect
 @require_http_methods(["GET","POST"])
@@ -24,6 +26,7 @@ def account_rules(request):
     audit(rule, "created")
     return JsonResponse(serialize(rule),status=201)
 
+@never_cache
 @transaction.atomic
 @csrf_protect
 @require_http_methods(["GET","POST","DELETE"])

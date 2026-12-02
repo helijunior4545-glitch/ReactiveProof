@@ -50,3 +50,24 @@ class AccountRulesTests(TestCase):
         self.assertContains(self.client.get("/studio/"), 'id="save-account"')
         self.assertEqual(self.client.post("/studio/logout/").status_code,302)
         self.assertEqual(self.client.get(self.url).status_code,401)
+
+    def test_private_responses_are_not_cacheable(self):
+        self.client.force_login(self.a)
+        created=self.client.post(self.url,{"name":"Private draft","threshold":100})
+        detail=reverse("reactive_account_rule",args=[created.json()["id"]])
+        for response in (created,self.client.get(self.url),self.client.get(detail),self.client.get("/studio/"),self.client.get("/studio/api/rules/"),self.client.get("/studio/api/workflows/")):
+            self.assertIn("no-store",response["Cache-Control"])
+            self.assertIn("private",response["Cache-Control"])
+        self.client.force_login(self.b)
+        denied=self.client.get(detail)
+        self.assertEqual(denied.status_code,404)
+        self.assertIn("no-store",denied["Cache-Control"])
+
+    def test_csrf_rejects_untrusted_mutations(self):
+        from django.test import Client
+        client=Client(enforce_csrf_checks=True)
+        client.force_login(self.a)
+        self.assertEqual(client.post(self.url,{"name":"Forged","threshold":1}).status_code,403)
+        self.assertEqual(client.post("/studio/api/rules/",{"name":"Forged","threshold":1}).status_code,403)
+        self.assertEqual(client.post("/studio/api/workflows/",{"action":"save"}).status_code,403)
+        self.assertEqual(client.get(self.url).json()["rules"],[])

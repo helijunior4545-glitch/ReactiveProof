@@ -4,6 +4,8 @@ from pathlib import Path
 from django.http import JsonResponse
 from django.views.decorators.http import require_GET
 from django.views.generic import TemplateView
+from django.utils.decorators import method_decorator
+from django.views.decorators.cache import never_cache
 from .reactive_evidence import ReceiptForm, NETWORKS
 from .reactive_correlation import correlate, hexword
 from .reactive_workflows import WORKFLOW_CATALOG
@@ -91,6 +93,7 @@ def load_public():
 def public_evidence(request):
     return JsonResponse(load_public())
 
+@method_decorator(never_cache, name='dispatch')
 class WorkbenchView(TemplateView):
     template_name="reactive/workbench.html"
     def get_context_data(self,**kwargs):
