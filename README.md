@@ -1,4 +1,4 @@
-# ReactiveProof — V9.5.2 experimental browser activation
+# ReactiveProof — V9.5.3 experimental Signal execution
 
 V8.3.1 corrects the compact editor geometry by consolidating duplicate headings and placing setup controls in one desktop row. The original geometry acceptance threshold is unchanged.
 
@@ -8,7 +8,7 @@ The landing includes a local, interactive threshold simulation requiring no acco
 
 ## Release status
 
-V8.6 (commit a134a9b) remains the validated hackathon baseline. V9.1 adds optional browser wallet readiness, not transaction signing. V9.2 compiles the four creation artifacts at publication and includes an offline transaction preparation module. V9.3.2 adds explicit sequential browser signing for the three Signal creation transactions. V9.4 saves a public deployment journal and requires receipt rechecks after reload. V9.5.1 adds read-only pre-activation wiring checks against the original plan. V9.5.2 adds separately reviewed activation on Lasna with a persistent submission marker and receipt checks. V9.5.2 is a release candidate, not a production security certification or a confirmed contest submission. See [release acceptance gates](docs/RELEASE_ACCEPTANCE.md) for the reproducible checks and remaining external requirements.
+V8.6 (commit a134a9b) remains the validated hackathon baseline. V9.1 adds optional browser wallet readiness, not transaction signing. V9.2 compiles the four creation artifacts at publication and includes an offline transaction preparation module. V9.3.2 adds explicit sequential browser signing for the three Signal creation transactions. V9.4 saves a public deployment journal and requires receipt rechecks after reload. V9.5.1 adds read-only pre-activation wiring checks against the original plan. V9.5.2 adds separately reviewed activation on Lasna with a persistent submission marker and receipt checks. V9.5.3 adds a separately signed qualifying Signal and verified origin event handoff. V9.5.3 is a release candidate, not a production security certification or a confirmed contest submission. See [release acceptance gates](docs/RELEASE_ACCEPTANCE.md) for the reproducible checks and remaining external requirements.
 
 ## Wallet requirements
 

@@ -168,7 +168,7 @@ class ReactiveUITests(SimpleTestCase):
 
     def test_release_marker(self):
         for path in ("/","/studio/"):
-            self.assertContains(self.client.get(path),'<meta name="reactiveproof-release" content="9.5.2">',count=1)
+            self.assertContains(self.client.get(path),'<meta name="reactiveproof-release" content="9.5.3">',count=1)
 
     def test_workspace_identity_and_inline_preview(self):
         for path in ("/","/studio/"):

@@ -25,7 +25,9 @@ function decodeJournal(raw){
  else if(j.pending!==null)throw Error('Unexpected pending submission');
  let activation=null;
  if(j.activation!=null){const a=j.activation;if(j.uncertain||stageFor(records)!==null||!a||!['unknown','submitted','confirmed'].includes(a.state)||!a.tx||!eq(a.tx.from,j.locked.account)||!eq(a.tx.to,records.reactor.address)||a.tx.value!=='0x0'||!/^0x[a-f0-9]{72}$/.test(a.tx.data)||!eq(a.tx.data.slice(-64),'0'.repeat(24)+records.destination.address.slice(2))||(a.state==='unknown'?a.id!==null:!hash(a.id)))throw Error('Invalid activation journal');activation={state:a.state,id:a.id,tx:{from:a.tx.from,to:a.tx.to,value:a.tx.value,data:a.tx.data}};}
- return {schema:1,locked:{key:j.locked.key,account:j.locked.account},commit:j.commit,uncertain:j.uncertain,records,pending,activation};
+ let signal=null;
+ if(j.signal!=null){const s=j.signal;if(activation?.state!=='confirmed'||!['unknown','submitted','confirmed'].includes(s.state)||!s.tx||!eq(s.tx.from,j.locked.account)||!eq(s.tx.to,records.origin.address)||s.tx.value!=='0x0'||!/^0x[a-f0-9]{72}$/.test(s.tx.data)||(s.state==='unknown'?s.id!==null:!hash(s.id)))throw Error('Invalid Signal journal');signal={state:s.state,id:s.id,tx:{from:s.tx.from,to:s.tx.to,value:s.tx.value,data:s.tx.data}};}
+ return {schema:1,locked:{key:j.locked.key,account:j.locked.account},commit:j.commit,uncertain:j.uncertain,records,pending,activation,signal};
 }
 const ZERO='0x'+'00'.repeat(20),SYSTEM='0x'+'88'.repeat(20),PROXY='0x775c9b990ade401060b78d0e98684eef8d2466c1';
 function wiringExpected(plan,records,stage,activated=false){
@@ -66,24 +68,45 @@ async function activationReceipt(provider,bundle,plan,records,tx,id){
  await verifyWiring(provider,bundle,plan,records,'reactor',true);
  return true;
 }
+function signalTx(bundle,plan,records,value){
+ if(!key(plan)||stageFor(records)!==null||!addr(records.origin.address))throw Error('All creation receipts required');
+ if(typeof value!=='string'||! /^(0|[1-9][0-9]{0,77})$/.test(value)||BigInt(value)>=2n**256n||BigInt(value)<BigInt(plan.minimum))throw Error('Enter qualifying uint256 Signal value');
+ const selector=bundle.actions?.publish;if(typeof selector!=='string'||!/^0x[a-f0-9]{8}$/.test(selector))throw Error('Missing publish selector');
+ return {from:plan.wallet.toLowerCase(),to:records.origin.address.toLowerCase(),value:'0x0',data:selector+BigInt(value).toString(16).padStart(64,'0')};
+}
+async function signalReceipt(provider,bundle,plan,records,tx,id){
+ const amount=qty('0x'+tx.data.slice(-64)).toString(),expected=signalTx(bundle,plan,records,amount);
+ if(!hash(id)||!Object.keys(expected).every(k=>eq(expected[k],tx[k])))throw Error('Invalid Signal transaction');
+ await context(provider,tx.from,CHAINS.origin);
+ const rec=await provider.request({method:'eth_getTransactionReceipt',params:[id]});if(rec===null)return null;
+ if(!eq(rec.transactionHash,id)||!eq(rec.from,tx.from)||!eq(rec.to,tx.to)||qty(rec.status)!==1n||!hash(rec.blockHash))throw Error('Signal receipt mismatch');
+ const actual=await provider.request({method:'eth_getTransactionByHash',params:[id]});
+ if(!actual||!eq(actual.hash,id)||!eq(actual.from,tx.from)||!eq(actual.to,tx.to)||!eq(actual.input,tx.data)||qty(actual.value)!==0n||!eq(actual.blockHash,rec.blockHash))throw Error('Signal transaction mismatch');
+ const topic=bundle.events?.signal;if(!hash(topic)||!Array.isArray(rec.logs))throw Error('Missing Signal event definition');
+ const logs=rec.logs.filter(l=>eq(l.address,tx.to)&&Array.isArray(l.topics)&&l.topics.length===3&&eq(l.topics[0],topic)&&eq(l.topics[1],'0x'+'0'.repeat(24)+tx.from.slice(2))&&hash(l.topics[2])&&qty(l.topics[2])>0n&&eq(l.data,'0x'+tx.data.slice(-64))&&eq(l.transactionHash,id)&&eq(l.blockHash,rec.blockHash)&&l.removed!==true);
+ if(logs.length!==1)throw Error('Missing or ambiguous Signal event');
+ await context(provider,tx.from,CHAINS.origin);
+ return {kind:'signal',origin:id,log_index:qty(logs[0].logIndex).toString(),origin_contract:records.origin.address,wallet:plan.wallet,minimum:plan.minimum,reaction_contract:records.reactor.address,destination_contract:records.destination.address,value:amount};
+}
 function mount(win){
  const doc=win.document,el=doc.querySelector('#origin-deploy');if(!el)return;
  const get=id=>doc.querySelector('#origin-'+id),review=get('review'),send=get('send'),check=get('receipt'),status=get('status'),data=get('review-data'),reactorFund=get('reactor-fund'),destinationFund=get('destination-fund');
  let plan=null,wallet={},prepared=null,busy=false,uncertain=false,version=0,locked=null,bundle=null,commit=null,pending=null,storageFault=false,storedRaw=null;
  const records=Object.create(null),savedAddresses=Object.create(null),wired=new Set();
  const wire=get('wire'),wireStatus=get('wire-status'),activateReview=get('activate-review'),activateSend=get('activate-send'),activateCheck=get('activate-check'),activateHash=get('activate-hash'),activateStatus=get('activate-status');
- let activation=null,activationPrepared=null,activationVerified=false;
+ let activation=null,activationPrepared=null,activationVerified=false,signal=null,signalPrepared=null,signalEvidence=null;
+ const signalReview=get('signal-review'),signalSend=get('signal-send'),signalCheck=get('signal-check'),signalHash=get('signal-hash'),signalValue=get('signal-value'),signalStatus=get('signal-status'),signalExport=get('signal-export'),signalTrace=get('signal-trace');
  const recover=get('recover'),recoverHash=get('recover-hash'),exportJournal=get('journal-export'),journalStatus=get('journal-status');
  function failStorage(){storageFault=true;journalStatus.textContent='Deployment storage unavailable or changed. Sending is blocked; preserve wallet activity and hashes.';}
  function persist(){
   if(storageFault)throw Error('Deployment storage blocked');
   try{
    if(win.localStorage.getItem(STORAGE)!==storedRaw)throw Error('Journal changed in another tab');
-   const saved={schema:1,locked,commit,uncertain,records:Object.fromEntries(STAGES.filter(k=>records[k]).map(k=>[k,{...records[k],address:records[k].address||savedAddresses[k]||null}])),pending,activation};
+   const saved={schema:1,locked,commit,uncertain,records:Object.fromEntries(STAGES.filter(k=>records[k]).map(k=>[k,{...records[k],address:records[k].address||savedAddresses[k]||null}])),pending,activation,signal};
    const raw=JSON.stringify(saved);decodeJournal(raw);win.localStorage.setItem(STORAGE,raw);if(win.localStorage.getItem(STORAGE)!==raw)throw Error('Write verification failed');storedRaw=raw;journalStatus.textContent='Public deployment journal saved on this browser.';
   }catch(e){failStorage();throw Error('Could not save deployment journal');}
  }
- try{storedRaw=win.localStorage.getItem(STORAGE);if(storedRaw!==null){const saved=decodeJournal(storedRaw);locked=saved.locked;commit=saved.commit;uncertain=saved.uncertain;pending=saved.pending;activation=saved.activation;for(const stage of STAGES){const item=saved.records[stage];if(item){savedAddresses[stage]=item.address;records[stage]={...item,address:null};}}journalStatus.textContent='Saved deployment found. Reconnect original wallet, preview the same rule and recheck receipts in order.';}}
+ try{storedRaw=win.localStorage.getItem(STORAGE);if(storedRaw!==null){const saved=decodeJournal(storedRaw);locked=saved.locked;commit=saved.commit;uncertain=saved.uncertain;pending=saved.pending;activation=saved.activation;signal=saved.signal;for(const stage of STAGES){const item=saved.records[stage];if(item){savedAddresses[stage]=item.address;records[stage]={...item,address:null};}}journalStatus.textContent='Saved deployment found. Reconnect original wallet, preview the same rule and recheck receipts in order.';}}
  catch(e){failStorage();}
  win.addEventListener('storage',e=>{if(e.key===STORAGE||e.key===null){failStorage();invalidate();}});
  exportJournal.addEventListener('click',()=>{if(!storedRaw)return;const url=win.URL.createObjectURL(new Blob([storedRaw],{type:'application/json'}));const a=doc.createElement('a');a.href=url;a.download='reactiveproof-deployment-journal.json';a.click();win.setTimeout(()=>win.URL.revokeObjectURL(url),1000);});
@@ -91,6 +114,7 @@ function mount(win){
  const compatible=()=>key(plan)&&(!locked||key(plan)===locked.key)&&eq(plan.wallet,wallet.account)&&(!locked||eq(locked.account,wallet.account));
  const eligible=()=>!storageFault&&currentStage()&&compatible()&&wallet.chain===CHAINS[currentStage()]&&!wallet.busy&&wallet.provider;
  const canActivate=()=>!storageFault&&!uncertain&&!currentStage()&&compatible()&&wallet.chain===CHAINS.reactor&&!wallet.busy&&wallet.provider;
+ const canSignal=()=>!storageFault&&!uncertain&&!currentStage()&&compatible()&&wallet.chain===CHAINS.origin&&!wallet.busy&&wallet.provider&&activationVerified&&activation?.state==='confirmed';
  const funds=()=>({reactor:reactorFund.value,destination:destinationFund.value});
  function paint(){
   const stage=currentStage(),record=stage&&records[stage];
@@ -106,6 +130,14 @@ function mount(win){
   activateCheck.disabled=busy||!canActivate()||!activation;
   activateHash.disabled=activateCheck.disabled||activation?.state!=='unknown';
   activateStatus.textContent=activationVerified?'Activation receipt and recipient verified. Callback delivery not verified.':activation?(activation.state==='unknown'?'Unknown submission: recover with wallet transaction hash.':'Activation hash: '+activation.id+' · recheck required'):'Activation requires three wiring checks on the original plan.';
+  signalReview.disabled=busy||!canSignal()||!!signal;
+  signalSend.disabled=signalReview.disabled||!signalPrepared;
+  signalCheck.disabled=busy||!canSignal()||!signal;
+  signalHash.disabled=signalCheck.disabled||signal?.state!=='unknown';
+  signalValue.disabled=busy||!!signal;
+  signalExport.disabled=!signalEvidence||storageFault;
+  signalTrace.disabled=signalExport.disabled||!doc.querySelector('#trace-discovery');
+  signalStatus.textContent=signalEvidence?'Origin event verified · reaction and callback not yet verified.':signal?(signal.state==='unknown'?'Unknown Signal submission. Recover with wallet hash.':'Signal hash: '+signal.id+' · verify origin receipt'):'Requires verified activation and Base Sepolia.';
   if(storageFault)status.textContent='Storage safety lock: do not resend.';
   wireStatus.textContent=wired.size===3?'3/3 pre-activation wiring checks passed through wallet provider.':wired.size+'/3 networks checked. Select each testnet and verify wiring.';
   send.textContent=stage?'Sign '+stage[0].toUpperCase()+stage.slice(1)+' deployment':'Contracts deployed';
@@ -113,10 +145,10 @@ function mount(win){
   reactorFund.disabled=busy||!!records.reactor||uncertain;destinationFund.disabled=busy||!!records.destination||uncertain;
   for(const name of STAGES){const item=records[name];get(name+'-result').textContent=item?(item.address?'Confirmed: '+item.address:'Submitted; receipt pending / recheck required')+' · Transaction: '+item.id:'Not deployed';}
  }
- function invalidate(){version++;prepared=null;activationPrepared=null;data.hidden=true;if(!storageFault&&!busy&&!uncertain&&!records[currentStage()])status.textContent=!currentStage()?'All three contracts confirmed by wallet provider. Not activated.':!compatible()?'Awaiting matching validated Signal plan and wallet.':'Select '+NAMES[currentStage()]+' and review deployment costs.';paint();}
- doc.addEventListener('reactive:plan',e=>{if(key(plan)!==key(e.detail)){wired.clear();activationVerified=false;}plan=e.detail;invalidate();});
- doc.addEventListener('reactive:wallet',e=>{if(wallet.account!==e.detail.account||wallet.provider!==e.detail.provider){wired.clear();activationVerified=false;}wallet=e.detail;invalidate();});
- reactorFund.addEventListener('input',invalidate);destinationFund.addEventListener('input',invalidate);
+ function invalidate(){version++;prepared=null;activationPrepared=null;signalPrepared=null;data.hidden=true;if(!storageFault&&!busy&&!uncertain&&!records[currentStage()])status.textContent=!currentStage()?'All three contracts confirmed by wallet provider. Not activated.':!compatible()?'Awaiting matching validated Signal plan and wallet.':'Select '+NAMES[currentStage()]+' and review deployment costs.';paint();}
+ doc.addEventListener('reactive:plan',e=>{if(key(plan)!==key(e.detail)){wired.clear();activationVerified=false;signalEvidence=null;}plan=e.detail;invalidate();});
+ doc.addEventListener('reactive:wallet',e=>{if(wallet.account!==e.detail.account||wallet.provider!==e.detail.provider){wired.clear();activationVerified=false;signalEvidence=null;}wallet=e.detail;invalidate();});
+ signalValue.addEventListener('input',invalidate);reactorFund.addEventListener('input',invalidate);destinationFund.addEventListener('input',invalidate);
  review.addEventListener('click',async()=>{
   if(!eligible()||busy||records[currentStage()]||uncertain)return;
   const stage=currentStage(),chain=CHAINS[stage],current=version,p=wallet.provider,signer=wallet.account,snapshot=structuredClone(plan),budget=funds();
@@ -200,7 +232,30 @@ function mount(win){
   if(!hash(id)){status.textContent='Enter public activation transaction hash.';return;}busy=true;activationVerified=false;paint();
   try{const b=await loadActivationBundle();if(!await activationReceipt(p,b,snapshot,records,item.tx,id)){status.textContent='Activation receipt pending.';return;}if(current!==version||storageFault)throw Error('Context changed');activation={state:'confirmed',id,tx:item.tx};persist();activationVerified=true;status.textContent='Activation receipt and recipient confirmed. Real callback still required.';}
   catch(e){status.textContent=e.message||'Activation not verified';}finally{busy=false;paint();}
- });paint();
+ });
+ signalReview.addEventListener('click',async()=>{
+  if(signalReview.disabled)return;const current=version,p=wallet.provider,snapshot=structuredClone(plan),value=signalValue.value;busy=true;signalPrepared=null;paint();
+  try{const b=await loadActivationBundle(),tx=signalTx(b,snapshot,records,value);await verifyWiring(p,b,snapshot,records,'origin');const fees=await estimate(p,tx,CHAINS.origin);if(current!==version||!canSignal())throw Error('Context changed');signalPrepared={tx,fees,current,p,snapshot};data.textContent=JSON.stringify({action:'publish(uint256)',chainId:CHAINS.origin,signalValue:value,...tx,...fees},null,2);data.hidden=false;status.textContent='Review Signal transaction before wallet approval.';}
+  catch(e){status.textContent=e.message||'Signal review failed';}finally{busy=false;paint();}
+ });
+ signalSend.addEventListener('click',async()=>{
+  if(signalSend.disabled)return;const item=signalPrepared;busy=true;paint();let requested=false;
+  try{await verifyWiring(item.p,bundle,item.snapshot,records,'origin');const fees=await estimate(item.p,item.tx,CHAINS.origin);if(fees.gas!==item.fees.gas||fees.gasPrice!==item.fees.gasPrice)throw Error('Fee changed; review again');await context(item.p,item.tx.from,CHAINS.origin);if(item.current!==version||!canSignal()||wallet.provider!==item.p)throw Error('Context changed');
+   signal={state:'unknown',id:null,tx:item.tx};persist();requested=true;
+   const id=await item.p.request({method:'eth_sendTransaction',params:[{...item.tx,chainId:'0x'+CHAINS.origin.toString(16)}]});
+   if(!hash(id))throw Error('Unknown Signal hash');signal={state:'submitted',id,tx:item.tx};persist();status.textContent='Signal submitted; verify origin receipt.';
+  }catch(e){if(requested&&Number(e?.code)===4001){signal=null;try{persist();status.textContent='Signal rejected by wallet.';}catch(error){failStorage();}}else status.textContent=requested?'Signal outcome uncertain; do not resend.':e.message||'Signal blocked';}
+  finally{signalPrepared=null;data.hidden=true;busy=false;paint();}
+ });
+ signalCheck.addEventListener('click',async()=>{
+  if(signalCheck.disabled)return;const item=signal,id=item.id||signalHash.value.trim(),p=wallet.provider,snapshot=structuredClone(plan),current=version;
+  if(!hash(id)){status.textContent='Enter public Signal hash.';return;}busy=true;signalEvidence=null;paint();
+  try{const b=await loadActivationBundle(),evidence=await signalReceipt(p,b,snapshot,records,item.tx,id);if(!evidence){status.textContent='Signal receipt pending.';return;}if(current!==version||storageFault)throw Error('Context changed');signal={state:'confirmed',id,tx:item.tx};persist();signalEvidence=evidence;status.textContent='Origin event verified. Discover the reaction and callback separately.';}
+  catch(e){status.textContent=e.message||'Signal not verified';}finally{busy=false;paint();}
+ });
+ signalExport.addEventListener('click',()=>{if(signalExport.disabled)return;const url=win.URL.createObjectURL(new Blob([JSON.stringify({schema:'reactiveproof.origin-handoff.v1',origin_verified:true,callback_verified:false,...signalEvidence},null,2)],{type:'application/json'}));const a=doc.createElement('a');a.href=url;a.download='reactiveproof-origin-handoff.json';a.click();win.setTimeout(()=>win.URL.revokeObjectURL(url),1000);});
+ signalTrace.addEventListener('click',()=>{if(signalTrace.disabled)return;const form=doc.querySelector('#trace-discovery');if(!form||form.querySelector('[type=submit]').disabled)return;for(const [k,v] of Object.entries(signalEvidence)){if(form.elements[k])form.elements[k].value=v;}for(const k of ['reaction_end','destination_end'])form.elements[k].value='';form.dispatchEvent(new Event('input'));doc.querySelector('.wb-tabs [data-wb-link="evidence"]').click();});
+ paint();
 }
-return Object.freeze({context,estimate,receipt,stageFor,nextContext,key,decodeJournal,wiringExpected,verifyWiring,activationTx,activationReceipt,mount});
+return Object.freeze({context,estimate,receipt,stageFor,nextContext,key,decodeJournal,wiringExpected,verifyWiring,activationTx,activationReceipt,signalTx,signalReceipt,mount});
 });

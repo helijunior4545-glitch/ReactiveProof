@@ -49,7 +49,15 @@ def export(commit):
     selector = reactor["methodIdentifiers"]["activate(address)"]
     if not re.fullmatch(r"[a-f0-9]{8}", selector):
         raise ValueError("Invalid activation selector")
-    return {"schema": "reactiveproof.browser-contracts.v1", "actions": {"activate": "0x" + selector}, "getters": getters, "commit": commit,
+    origin = json.loads((ROOT / "out" / "Origin.sol" / "Origin.json").read_text())
+    publish = origin["methodIdentifiers"]["publish(uint256)"]
+    if not re.fullmatch(r"[a-f0-9]{8}", publish):
+        raise ValueError("Invalid publish selector")
+    import subprocess
+    topic = subprocess.check_output(["cast", "keccak", "Signal(address,uint256,uint256)"], text=True).strip()
+    if not re.fullmatch(r"0x[a-f0-9]{64}", topic):
+        raise ValueError("Invalid Signal topic")
+    return {"schema": "reactiveproof.browser-contracts.v1", "events": {"signal": topic}, "actions": {"activate": "0x" + selector, "publish": "0x" + publish}, "getters": getters, "commit": commit,
             "compiler": "0.8.29", "contracts": contracts}
 
 if __name__ == "__main__":
