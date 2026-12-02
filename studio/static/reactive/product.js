@@ -302,7 +302,7 @@
    del.addEventListener('click',async()=>{if(busy||!window.confirm('Delete this session draft?'))return;setBusy(true);try{const data=new FormData();data.set('csrfmiddlewaretoken',fields.csrfmiddlewaretoken.value);data.set('action','delete');data.set('id',draft.id);await request(data);if(activeId===draft.id)load(null);await refresh();}catch(e){status.textContent=e.message;}finally{setBusy(false);}});
    row.append(open,del);drafts.append(row);
   }
-  drafts.dataset.state='ready';
+  drafts.dataset.state='ready';const empty=document.querySelector('#wf-draft-empty');if(empty)empty.hidden=data.drafts.length!==0;
  }
  async function run(action){
   if(busy)return;

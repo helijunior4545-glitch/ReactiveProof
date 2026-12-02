@@ -5,7 +5,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 
 BASE = "https://p-0c87d8c871ce4927a8527f3a52bac0a8.lojasnova.com.br"
-RELEASE = "8.2"
+RELEASE = "8.3"
 OUTPUT = Path("hosted-screenshots")
 
 def check(browser, name, width, height):
