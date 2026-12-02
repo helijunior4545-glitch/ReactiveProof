@@ -530,3 +530,31 @@ class PublishedFirstExecutionTests(TestCase):
             self.assertContains(page,evidence["event_id"])
             self.assertContains(page,"Matched raw amount: 150")
             rpc.assert_not_called()
+
+
+class TraceRecoveryGuidanceTests(TestCase):
+    def test_missing_window_keeps_successful_stage_pinned(self):
+        from studio.reactive_trace_recovery import recovery_guidance
+        result=recovery_guidance({"status":"incomplete","stages":[
+            {"stage":"origin","status":"success"},
+            {"stage":"reaction","status":"success","to_block":"1000","next_end_block":"500"},
+            {"stage":"destination","status":"not_found_in_window","to_block":"2000","next_end_block":"1500"}]})
+        self.assertEqual(result["previous_windows"],{"reaction_end":"1000","destination_end":"1500"})
+        self.assertIn("not proof",result["summary"])
+
+    def test_genesis_ambiguity_and_rpc_error_never_wrap_or_skip(self):
+        from studio.reactive_trace_recovery import recovery_guidance
+        for status in ("ambiguous","rpc_error","reverted"):
+            with self.subTest(status=status):
+                report={"status":"incomplete","stages":[{"stage":"reaction","status":status},
+                    {"stage":"destination","status":"not_found_in_window","to_block":"500","next_end_block":"0"}]}
+                self.assertIsNone(recovery_guidance(report)["previous_windows"])
+        report={"status":"incomplete","stages":[{"stage":stage,"status":"not_found_in_window","to_block":"10","next_end_block":None} for stage in ("reaction","destination")]}
+        self.assertIsNone(recovery_guidance(report)["previous_windows"])
+
+    def test_distinguish_threshold_and_receipt_mismatch(self):
+        from studio.reactive_trace_recovery import recovery_guidance
+        for status,phrase in (("below_threshold","No callback is expected"),("mismatch","correlation failed"),("matched","All three receipts correlate")):
+            result=recovery_guidance({"status":status,"stages":[]})
+            self.assertIn(phrase,result["summary"])
+            self.assertIsNone(result["previous_windows"])

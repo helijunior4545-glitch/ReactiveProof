@@ -346,8 +346,20 @@
 (() => {
  const form=document.querySelector('#trace-discovery');if(!form)return;
  const status=document.querySelector('#trace-discovery-status'),rows=document.querySelector('#trace-discovery-results'),exp=document.querySelector('#trace-discovery-export'),submit=form.querySelector('[type=submit]');
+ const recovery=document.querySelector('#trace-recovery'),summary=document.querySelector('#trace-recovery-summary'),previous=document.querySelector('#trace-previous'),note=document.querySelector('#trace-previous-note');
  let report=null,revision=0;
- function clear(){report=null;exp.disabled=true;rows.replaceChildren();}
+ function clear(){report=null;exp.disabled=true;rows.replaceChildren();if(recovery)recovery.hidden=true;if(previous)previous.disabled=true;if(note)note.hidden=true;}
+ if(previous)previous.addEventListener('click',()=>{
+  const cursors=report?.recovery?.previous_windows;
+  if(!cursors||submit.disabled)return;
+  for(const name of ['reaction_end','destination_end'])if(typeof cursors[name]!=='string'||!/^\d{1,20}$/.test(cursors[name]))return;
+  for(const name of ['reaction_end','destination_end'])form.elements[name].value=cursors[name];
+  form.dispatchEvent(new Event('input'));
+  status.textContent='Earlier windows prepared — run trace again';
+  if(recovery)recovery.hidden=false;if(summary)summary.textContent='Review the earlier search boundaries. The prior result has been cleared.';
+  if(note)note.hidden=false;
+  form.elements.reaction_end.focus();
+ });
  form.addEventListener('input',()=>{revision++;clear();status.textContent='Trace inputs changed';});
  form.addEventListener('submit',async e=>{
   e.preventDefault();if(submit.disabled)return;const current=++revision;clear();submit.disabled=true;status.textContent='Searching configured networks…';
@@ -364,8 +376,11 @@
     item.append(head,label);
     if(stage.transaction){const hash=document.createElement('code');hash.textContent=stage.transaction;item.append(hash);}
     if(stage.from_block!==undefined){const range=document.createElement('small');range.textContent='Blocks '+stage.from_block+'–'+stage.to_block;item.append(range);}
+    const advice=data.recovery?.stages?.find(s=>s.stage===name);
+    if(advice){const hint=document.createElement('p');hint.className='trace-advice';hint.textContent=advice.message;item.append(hint);}
     rows.append(item);
    }
+   if(recovery&&summary&&previous&&data.recovery){recovery.hidden=false;summary.textContent=data.recovery.summary;previous.disabled=!data.recovery.previous_windows;}
    if(data.event_id){const id=document.createElement('code');id.className='trace-id';id.textContent='Event ID: '+data.event_id;rows.append(id);}
    const manual=document.querySelector('#receipt-inspector');
    if(manual&&data.correlation_verified&&!manual.querySelector('[type=submit]').disabled){

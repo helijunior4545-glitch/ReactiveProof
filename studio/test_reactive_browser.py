@@ -163,7 +163,7 @@ class WorkbenchBrowserTests(StaticLiveServerTestCase):
         expect(trace.locator('[name=log_index]')).to_have_value("3")
         trace.locator('[name=reaction_contract]').fill(reactor)
         trace.locator('[name=destination_contract]').fill(dest)
-        with patch.dict("os.environ",env),patch("studio.reactive_evidence.rpc",side_effect=[hex(84532),receipt]),patch("studio.reactive_events.rpc",side_effect=[hex(5318007),"0x10",[],hex(1301),"0x10",[]]):
+        with patch.dict("os.environ",env),patch("studio.reactive_evidence.rpc",side_effect=[hex(84532),receipt]),patch("studio.reactive_events.rpc",side_effect=[hex(5318007),"0x400",[],hex(1301),"0x500",[]]):
             with page.expect_response(lambda r:r.url.endswith("/studio/api/discover-trace/") and r.request.method=="POST") as trace_response:
                 trace.locator('button[type=submit]').click()
             self.assertEqual(trace_response.value.status,200)
@@ -171,6 +171,15 @@ class WorkbenchBrowserTests(StaticLiveServerTestCase):
         expect(page.locator("#trace-discovery-results")).to_contain_text(event_id)
         expect(page.locator('#trace-discovery-results [data-status=not_found_in_window]')).to_have_count(2)
         expect(page.locator("#trace-discovery-export")).to_be_enabled()
+        expect(page.locator("#trace-recovery-summary")).to_contain_text("not proof")
+        expect(page.locator("#trace-previous")).to_be_enabled()
+        page.locator("#trace-previous").click()
+        expect(trace.locator('[name=reaction_end]')).to_have_value("524")
+        expect(trace.locator('[name=destination_end]')).to_have_value("780")
+        expect(page.locator("#trace-discovery-status")).to_have_text("Earlier windows prepared — run trace again")
+        expect(page.locator("#trace-discovery-export")).to_be_disabled()
+        expect(page.locator("#trace-previous")).to_be_disabled()
+        expect(page.locator("#trace-previous-note")).to_be_visible()
         self.assert_no_errors()
 
     def test_public_proof_path_mobile(self):

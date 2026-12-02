@@ -26,3 +26,6 @@
 
 /* V6.3: local deployment handoff is deliberately separate from network readiness. */
 .handoff-panel{border:1px solid var(--line);padding:clamp(12px,2vw,20px);margin:16px 0;min-width:0}.handoff-panel h3{font-size:18px;margin:8px 0}.handoff-panel p{font-size:13px}.handoff-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}.handoff-grid>div{padding:10px;border:1px solid var(--line);min-width:0}.handoff-grid dt{font:11px monospace;color:var(--muted)}.handoff-grid dd{margin:6px 0 0;overflow-wrap:anywhere;font-size:14px}.handoff-panel pre{white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%}.handoff-panel [hidden]{display:none!important}@media(max-width:720px){.handoff-grid{grid-template-columns:minmax(0,1fr)}}
+
+/* V6.4: a search result is not a transaction retry authorization. */
+.trace-recovery{border:1px solid var(--line);padding:14px;margin:14px 0;min-width:0}.trace-recovery[hidden],.trace-recovery [hidden]{display:none!important}.trace-recovery h3{font-size:17px;margin:0 0 8px}.trace-recovery p,.trace-advice{font-size:12px;margin:0 0 10px;overflow-wrap:anywhere}.trace-stage .trace-advice{margin:0}.trace-recovery button{max-width:100%;white-space:normal}

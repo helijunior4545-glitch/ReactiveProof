@@ -7,6 +7,7 @@ from django.views.decorators.http import require_POST
 from .reactive_evidence import inspect_receipt, NETWORKS
 from .reactive_events import scan
 from .reactive_correlation import topic, hexword, keccak, word, correlate
+from .reactive_trace_recovery import recovery_guidance
 
 class TraceForm(forms.Form):
     kind=forms.ChoiceField(choices=[(k,k) for k in ("signal","incoming","outgoing")])
@@ -57,7 +58,9 @@ def discover_trace(request):
     form=TraceForm(request.POST)
     if not form.is_valid():
         return JsonResponse({"errors":form.errors.get_json_data()},status=400)
-    return JsonResponse(trace_execution(form.cleaned_data))
+    report=trace_execution(form.cleaned_data)
+    report["recovery"]=recovery_guidance(report)
+    return JsonResponse(report)
 
 MAX_TRACE_WINDOWS=20
 
