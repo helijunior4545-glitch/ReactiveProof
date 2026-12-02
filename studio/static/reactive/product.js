@@ -206,13 +206,16 @@
  const names={signal:'Origin signal',incoming:'Incoming ERC-20',outgoing:'Outgoing ERC-20'};
  let activeId='',report=null,revision=0,busy=false;
  const prepare=document.querySelector('#wf-prepare'),handoff=document.querySelector('#handoff-details'),handoffStatus=document.querySelector('#handoff-status'),handoffExport=document.querySelector('#handoff-export');
+ let handoffStep='plan';
+ function showHandoffStep(step,focus=false){handoffStep=step;for(const item of document.querySelectorAll('[data-deploy-step]')){if(item.dataset.deployStep===step)item.setAttribute('aria-current','step');else item.removeAttribute('aria-current');}if(focus){const section=document.querySelector('#handoff-stage-'+step);if(section){section.tabIndex=-1;section.focus({preventScroll:true});section.scrollIntoView({block:'start'});}}}
  function syncHandoff(){
   if(prepare)prepare.disabled=busy||!report;
   if(!handoff||!handoffExport||!handoffStatus)return;
   handoffExport.disabled=busy||!report;
   handoff.hidden=!report;
   handoffStatus.textContent=report?'Validated plan available — not deployed':'Run a preview or save a valid workflow in the builder to prepare its local handoff.';
-  if(!report)return;
+  if(!report){showHandoffStep('plan');document.querySelector('#handoff-download-status').textContent='';return;}
+  const warning=document.querySelector('#handoff-example-warning');if(warning)warning.hidden=!(report.wallet==='0x'+'11'.repeat(20)||report.token==='0x'+'22'.repeat(20));
   for(const [id,value] of Object.entries({name:report.name,kind:names[report.kind],minimum:report.minimum,wallet:report.wallet,token:report.token||''})){
    document.querySelector('#handoff-'+id).textContent=value;
   }
@@ -369,8 +372,12 @@
    finally{setBusy(false);}
   });
  }
- if(handoffExport)handoffExport.addEventListener('click',downloadPlan);
- if(prepare)prepare.addEventListener('click',()=>{if(!report||busy)return;const tab=document.querySelector('.wb-tabs [data-wb-link="manage"]');if(tab)tab.click();});
+ if(handoffExport)handoffExport.addEventListener('click',()=>{if(!report||busy)return;downloadPlan();document.querySelector('#handoff-download-status').textContent='Download requested. Validate the downloaded file locally before signing.';});
+ document.querySelector('#handoff-next')?.addEventListener('click',()=>{if(report&&!busy)showHandoffStep('export',true);});
+ document.querySelector('#handoff-back')?.addEventListener('click',()=>showHandoffStep('plan',true));
+ document.querySelector('#handoff-funding')?.addEventListener('click',()=>showHandoffStep('fund',true));
+ document.querySelector('#handoff-fund-back')?.addEventListener('click',()=>{if(report)showHandoffStep('export',true);else {const tab=document.querySelector('.wb-tabs [data-wb-link="build"]');if(tab)tab.click();}});
+ if(prepare)prepare.addEventListener('click',()=>{if(!report||busy)return;const tab=document.querySelector('.wb-tabs [data-wb-link="manage"]');if(tab)tab.click();showHandoffStep('plan');const heading=document.querySelector('#deployment-title');if(heading){heading.focus({preventScroll:true});heading.scrollIntoView({block:'start'});}});
  for(const card of cards)card.addEventListener('click',()=>{
   if(busy)return;
   if((activeId||fields.wallet.value||fields.token.value)&&!window.confirm('Start a new draft with this template? Save any current changes first.'))return;

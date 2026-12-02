@@ -1,4 +1,4 @@
-# ReactiveProof — V8.3 release candidate
+# ReactiveProof — V8.4 release candidate
 
 V8.3.1 corrects the compact editor geometry by consolidating duplicate headings and placing setup controls in one desktop row. The original geometry acceptance threshold is unchanged.
 
