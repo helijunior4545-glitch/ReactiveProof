@@ -74,13 +74,16 @@ def summarize(manifest):
              "event_id":result["event_id"],"value_raw":result["value_raw"],"stages":stages,
              "correlation_verified_in_snapshot":True,"live_rpc_verified":False,"limitation":LIMITATION}}
 
+def read_manifest():
+    with MANIFEST.open("rb") as stream:
+        raw=stream.read(MAX_BYTES+1)
+    if len(raw)>MAX_BYTES:
+        raise ValueError("Oversized manifest")
+    return json.loads(raw)
+
 def load_public():
     try:
-        with MANIFEST.open("rb") as stream:
-            raw=stream.read(MAX_BYTES+1)
-        if len(raw)>MAX_BYTES:
-            raise ValueError("Oversized manifest")
-        return summarize(json.loads(raw))
+        return summarize(read_manifest())
     except (OSError,ValueError,TypeError,KeyError,OverflowError,AttributeError):
         return {"schema":SCHEMA,"status":"unavailable","execution":None}
 

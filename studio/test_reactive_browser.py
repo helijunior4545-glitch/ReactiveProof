@@ -254,3 +254,21 @@ class WorkbenchBrowserTests(StaticLiveServerTestCase):
         expect(page.locator("#handoff-details")).to_be_hidden()
         expect(page.locator("#handoff-export")).to_be_disabled()
         self.assert_no_errors()
+
+
+    def test_guest_downloads_portable_execution_evidence(self):
+        import hashlib
+        page=self.page
+        page.goto(self.live_server_url+"/studio/#verify")
+        with page.expect_download() as receipt_download:
+            page.get_by_role("link",name="Download receipt archive").click()
+        archive=Path(receipt_download.value.path()).read_bytes()
+        self.assertEqual(receipt_download.value.suggested_filename,"reactiveproof-receipts.json")
+        self.assertEqual(json.loads(archive)["execution"]["plan"]["minimum"],"100")
+        with page.expect_download() as report_download:
+            page.get_by_role("link",name="Download execution report").click()
+        report=Path(report_download.value.path()).read_text()
+        self.assertIn(hashlib.sha256(archive).hexdigest(),report)
+        self.assertIn("3/3 receipts matched",report)
+        self.assertIn("Matched raw amount: 150",report)
+        self.assert_no_errors()

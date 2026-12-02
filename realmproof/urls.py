@@ -12,11 +12,14 @@ from studio.reactive_trace import discover_trace
 from studio.reactive_readiness import deployment_readiness
 from studio.reactive_workflows import workflow_plans
 from studio.reactive_public_evidence import LandingView, WorkbenchView, public_evidence
+from studio.reactive_evidence_export import receipt_archive, execution_report
 
 from studio.reactive_accounts import account_rules, account_rule
 
 urlpatterns = [
     path('studio/api/public-evidence/', public_evidence, name='reactive_public_evidence'),
+    path('studio/evidence/receipts.json', receipt_archive, name='reactive_receipt_archive'),
+    path('studio/evidence/report.md', execution_report, name='reactive_execution_report'),
     path('studio/api/deployment-readiness/', deployment_readiness, name='reactive_deployment_readiness'),
     path('studio/api/discover-trace/', discover_trace, name='reactive_discover_trace'),
     path('studio/designer/', TemplateView.as_view(template_name='reactive/designer.html'), name='reactive_designer'),

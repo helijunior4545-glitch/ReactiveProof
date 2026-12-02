@@ -85,3 +85,60 @@ class ReactiveUITests(SimpleTestCase):
         self.assertContains(response,'id="handoff-export" disabled',count=1)
         self.assertContains(response,'python3 omni/scripts/import_workflow.py')
         self.assertNotContains(response,'name="private_key"')
+
+
+    def test_public_portable_evidence_downloads(self):
+        import hashlib
+        import json
+        from unittest.mock import patch
+        from studio.reactive_public_evidence import summarize, read_manifest
+        with patch("studio.reactive_evidence.rpc",side_effect=AssertionError("Exports must not query RPC")) as rpc:
+            archive=self.client.get("/studio/evidence/receipts.json")
+            report=self.client.get("/studio/evidence/report.md")
+            self.assertEqual(archive.status_code,200)
+            self.assertEqual(report.status_code,200)
+            self.assertEqual(archive["Content-Disposition"],'attachment; filename="reactiveproof-receipts.json"')
+            self.assertEqual(report["Content-Disposition"],'attachment; filename="reactiveproof-execution-report.md"')
+            self.assertEqual(summarize(json.loads(archive.content)),summarize(read_manifest()))
+            self.assertContains(report,hashlib.sha256(archive.content).hexdigest())
+            self.assertContains(report,"3/3 receipts matched")
+            self.assertContains(report,"Matched raw amount: 150")
+            self.assertContains(report,"not a live RPC check")
+            self.assertContains(report,"not a digital signature")
+            self.assertContains(self.client.get("/studio/"),'href="/studio/evidence/report.md"')
+            self.assertEqual(self.client.post("/studio/evidence/receipts.json").status_code,405)
+            rpc.assert_not_called()
+
+    def test_public_export_rejects_missing_or_corrupt_evidence(self):
+        import json
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+        from studio.reactive_public_evidence import read_manifest
+        manifest=read_manifest()
+        with TemporaryDirectory() as directory:
+            file=Path(directory)/"snapshot.json"
+            with patch("studio.reactive_public_evidence.MANIFEST",file):
+                for content,code in (('{"schema":"reactiveproof.public-execution.v1","execution":null}',404),("invalid JSON",503)):
+                    file.write_text(content)
+                    for path in ("/studio/evidence/report.md","/studio/evidence/receipts.json"):
+                        response=self.client.get(path)
+                        self.assertEqual(response.status_code,code)
+                        self.assertNotIn("Content-Disposition",response)
+                manifest["execution"]["receipts"]["destination"]["logs"][0]["data"]="0x"+"0"*128
+                file.write_text(json.dumps(manifest))
+                self.assertEqual(self.client.get("/studio/evidence/report.md").status_code,503)
+                self.assertEqual(self.client.get("/studio/evidence/receipts.json").status_code,503)
+
+    def test_public_archive_drops_extra_metadata(self):
+        import json
+        from studio.reactive_public_evidence import read_manifest
+        from studio.reactive_evidence_export import export_bundle
+        manifest=read_manifest()
+        manifest["private_metadata"]="not-public"
+        manifest["execution"]["plan"]["rpc_secret"]="not-public"
+        manifest["execution"]["receipts"]["origin"]["extra"]="not-public"
+        archive,report=export_bundle(manifest)
+        self.assertNotIn(b"not-public",archive)
+        self.assertNotIn(b"not-public",report)
+        self.assertEqual(json.loads(archive)["schema"],"reactiveproof.public-execution.v1")

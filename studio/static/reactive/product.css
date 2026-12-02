@@ -29,3 +29,5 @@
 
 /* V6.4: a search result is not a transaction retry authorization. */
 .trace-recovery{border:1px solid var(--line);padding:14px;margin:14px 0;min-width:0}.trace-recovery[hidden],.trace-recovery [hidden]{display:none!important}.trace-recovery h3{font-size:17px;margin:0 0 8px}.trace-recovery p,.trace-advice{font-size:12px;margin:0 0 10px;overflow-wrap:anywhere}.trace-stage .trace-advice{margin:0}.trace-recovery button{max-width:100%;white-space:normal}
+
+.proof-export{border:1px solid var(--line);padding:clamp(12px,2vw,20px);margin:16px 0;min-width:0}.proof-export h3{font-size:18px;margin:0 0 8px}.proof-export p{font-size:13px;margin-bottom:12px}.proof-export .actions{gap:8px}.proof-export .button{max-width:100%;white-space:normal}
