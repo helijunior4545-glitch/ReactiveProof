@@ -237,7 +237,7 @@
   document.querySelector('#wf-trigger-summary').textContent=fields.wallet.value||'Select watched wallet';
   document.querySelector('#wf-min-summary').textContent='≥ '+fields.minimum.value+' raw units';
  }
- function dirty(){clearComparison();revision++;report=null;exp.disabled=true;result.textContent='';trace.replaceChildren();clearBoundaries();markTemplate('');status.textContent='Unsaved changes';update();syncHandoff();}
+ function dirty(){const guide=document.querySelector('#wf-guided');if(guide&&!guide.hidden)guide.hidden=true;clearComparison();revision++;report=null;exp.disabled=true;result.textContent='';trace.replaceChildren();clearBoundaries();markTemplate('');status.textContent='Unsaved changes';update();syncHandoff();}
  function load(d){
   activeId=d?d.id:'';
   const p=d?d.plan:{name:'My automation',kind:'signal',wallet:'',token:'',minimum:'100',sample:'150'};
@@ -367,7 +367,22 @@
   if(tab)tab.click();
   fields.name.focus();
  });
- update();refresh().catch(()=>{status.textContent='Session drafts unavailable';});
+ const guided=document.querySelector('#wf-guided'),guidedResult=document.querySelector('#wf-guided-result');
+ if(guidedResult)guidedResult.addEventListener('click',()=>{status.scrollIntoView({block:'center'});status.focus({preventScroll:true});});
+ update();
+ const params=new URLSearchParams(location.search);
+ const bounded=value=>typeof value==='string'&&/^(0|[1-9][0-9]{0,2})$/.test(value)&&Number(value)<=300;
+ const guidedEntry=guided&&params.get('demo')==='signal'&&params.getAll('demo').length===1&&params.getAll('sample').length===1&&params.getAll('minimum').length===1&&bounded(params.get('sample'))&&bounded(params.get('minimum'))&&(!location.hash||location.hash==='#build');
+ if(guidedEntry){
+  load(null);fields.name.value='Guided Signal simulation';fields.kind.value='signal';fields.wallet.value='0x'+'11'.repeat(20);fields.minimum.value=params.get('minimum');fields.sample.value=params.get('sample');dirty();selectNode('condition');
+  guided.hidden=false;
+  document.querySelector('#wf-guided-summary').textContent='Event '+fields.sample.value+' · threshold '+fields.minimum.value+' raw units. Fictional public address; edit the rule or inspect its preview.';
+  status.tabIndex=-1;
+  // Consume only the demo parameters, preventing accidental replay on refresh.
+  const clean=new URL(location.href);for(const key of ['demo','sample','minimum'])clean.searchParams.delete(key);history.replaceState(null,'',clean);
+ }
+ refresh().catch(()=>{if(!guidedEntry)status.textContent='Session drafts unavailable';});
+ if(guidedEntry)run('preview');
 })();
 
 (() => {
@@ -468,6 +483,7 @@
   set('#demo-condition',matched?'Condition matched':'Condition not matched');set('#demo-expression',value+(matched?' ≥ ':' < ')+minimum);
   set('#demo-action',matched?'Record alert':'No callback');set('#demo-verdict',matched?'Automation would trigger.':'Automation would not trigger.');
   for(const id of ['#demo-reaction','#demo-destination','#demo-verdict'])root.querySelector(id).dataset.state=state;
+  const next=root.querySelector('#demo-continue');if(next){const url=new URL(next.href);url.searchParams.set('sample',String(value));url.searchParams.set('minimum',String(minimum));next.href=url.href;}
  }
  sample.addEventListener('input',render);threshold.addEventListener('input',render);
  root.querySelector('#demo-reset').addEventListener('click',()=>{sample.value='150';threshold.value='100';render();});render();

@@ -149,3 +149,9 @@ class ReactiveUITests(SimpleTestCase):
             self.assertContains(response,'id="'+control+'"',count=1)
         self.assertContains(response,"SIMULATION ONLY")
         self.assertContains(response,"No transaction submitted.")
+
+    def test_guided_entry_controls(self):
+        self.assertContains(self.client.get("/"),'id="demo-continue"',count=1)
+        response=self.client.get("/studio/")
+        self.assertContains(response,'id="wf-guided"',count=1)
+        self.assertContains(response,'id="wf-guided-result"',count=1)

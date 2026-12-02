@@ -336,3 +336,38 @@ class WorkbenchBrowserTests(StaticLiveServerTestCase):
         self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"),392)
         expect(page.locator(".proof-summary")).to_be_visible()
         self.assert_no_errors()
+
+    def test_landing_to_guided_workbench_preserves_values(self):
+        page=self.page
+        page.goto(self.live_server_url+"/")
+        page.locator("#demo-threshold").focus()
+        page.locator("#demo-threshold").press("End")
+        expect(page.locator("#demo-verdict")).to_have_text("Automation would not trigger.")
+        page.locator("#demo-continue").click()
+        expect(page.locator("#wf-guided")).to_be_visible()
+        expect(page.locator("#wf-status")).to_have_text("Condition not matched")
+        expect(page.locator('#wf-form [name=minimum]')).to_have_value("300")
+        expect(page.locator('#wf-form [name=sample]')).to_have_value("150")
+        expect(page.locator('#wf-form [name=kind]')).to_have_value("signal")
+        expect(page.locator("#wf-export")).to_be_enabled()
+        self.assertEqual(self.session_drafts(page),[])
+        page.locator("#wf-guided-result").click()
+        expect(page.locator("#wf-status")).to_be_focused()
+        with page.expect_download() as download:
+            page.locator("#wf-export").click()
+        plan=json.loads(Path(download.value.path()).read_text())
+        self.assertFalse(plan["live"])
+        self.assertEqual(plan["preview"]["transactions"],[])
+        page.locator('#wf-form [name=minimum]').fill("100")
+        expect(page.locator("#wf-guided")).to_be_hidden()
+        self.preview()
+        self.assert_no_errors()
+
+    def test_guided_entry_rejects_invalid_values(self):
+        page=self.page
+        for query in ("demo=signal&sample=301&minimum=100","demo=signal&sample=150&minimum=-1","demo=signal&sample=150&sample=1&minimum=100"):
+            page.goto(self.live_server_url+"/studio/?"+query+"#build")
+            expect(page.locator("#wf-guided")).to_be_hidden()
+            expect(page.locator('#wf-form [name=wallet]')).to_have_value("")
+            expect(page.locator("#wf-export")).to_be_disabled()
+        self.assert_no_errors()
