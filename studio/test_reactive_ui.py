@@ -50,6 +50,7 @@ class ReactiveUITests(SimpleTestCase):
             with patch("studio.reactive_public_evidence.MANIFEST",manifest):
                 self.assertContains(self.client.get("/studio/"),"No real execution evidence published yet.")
                 self.assertNotContains(self.client.get("/"),"One event. Three chains.")
+                self.assertNotContains(self.client.get("/studio/"),'id="wf-proof-example"')
                 result=self.client.get("/studio/api/public-evidence/").json()
                 self.assertEqual(result["status"],"not_published")
                 self.assertIsNone(result["execution"])
@@ -68,3 +69,11 @@ class ReactiveUITests(SimpleTestCase):
             self.assertContains(page,"https://sepolia.uniscan.xyz/tx/0xaad2eb1bf28b537a379fac8e405c2b76021392ab086c76732f68b20d2ae0c885")
             self.assertNotContains(page,'id="trace-discovery"')
             rpc.assert_not_called()
+
+    def test_archived_rule_is_available_without_sign_in(self):
+        response=self.client.get("/studio/")
+        self.assertContains(response,'id="wf-proof-example"',count=1)
+        self.assertContains(response,'data-wallet="0x5dae99038d9bc99448a9f4f5478a88153833b3e7"')
+        self.assertContains(response,'data-minimum="100"')
+        self.assertContains(response,'data-sample="150"')
+        self.assertContains(response,"This is not your wallet, a transaction replay or an activation.")

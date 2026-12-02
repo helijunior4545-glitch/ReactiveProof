@@ -293,6 +293,20 @@
   dirty();markTemplate(card.dataset.templateId);selectNode('trigger');status.textContent='Template loaded — enter your public addresses';fields.wallet.focus();
  });
  const example=document.querySelector('#wf-example');if(example)example.addEventListener('click',()=>{if(busy)return;load(null);fields.name.value='Example wallet alert';fields.kind.value='incoming';fields.wallet.value='0x'+'11'.repeat(20);fields.token.value='0x'+'22'.repeat(20);fields.minimum.value='100';fields.sample.value='150';dirty();status.textContent='Fictional example loaded — run preview';});
+ const proof=document.querySelector('#wf-proof-example');
+ if(proof)proof.addEventListener('click',()=>{
+  if(busy)return;
+  const {wallet,minimum,sample}=proof.dataset;
+  if(!/^0x[0-9a-f]{40}$/i.test(wallet)||!(/^(0|[1-9][0-9]{0,77})$/).test(minimum)||!(/^(0|[1-9][0-9]{0,77})$/).test(sample))return;
+  if((activeId||revision>0)&&!window.confirm('Start a new unsaved simulation? Save any current changes first.'))return;
+  load(null);
+  fields.name.value='Published Signal example';fields.kind.value='signal';fields.wallet.value=wallet;fields.minimum.value=minimum;fields.sample.value=sample;
+  dirty();selectNode('trigger');
+  status.textContent='Archived rule loaded — simulation only';
+  const tab=document.querySelector('.wb-tabs [data-wb-link="build"]');
+  if(tab)tab.click();
+  fields.name.focus();
+ });
  update();refresh().catch(()=>{status.textContent='Session drafts unavailable';});
 })();
 
