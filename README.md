@@ -1,4 +1,4 @@
-# ReactiveProof — V8.5 release candidate
+# ReactiveProof — V8.6 hackathon release candidate
 
 V8.3.1 corrects the compact editor geometry by consolidating duplicate headings and placing setup controls in one desktop row. The original geometry acceptance threshold is unchanged.
 
@@ -8,7 +8,13 @@ The landing includes a local, interactive threshold simulation requiring no acco
 
 ## Release status
 
-V8.0 is a release candidate, not a production security certification or a confirmed contest submission. See [release acceptance gates](docs/RELEASE_ACCEPTANCE.md) for the reproducible checks and remaining external requirements.
+V8.6 is a release candidate, not a production security certification or a confirmed contest submission. See [release acceptance gates](docs/RELEASE_ACCEPTANCE.md) for the reproducible checks and remaining external requirements.
+
+## Wallet requirements
+
+No wallet connection or login is needed for guest previews, session drafts, plan export or public archived evidence. Real deployment requires a funded local testnet signer using an encrypted keystore. The web application never signs or broadcasts transactions. The supported ERC-20 alert rules have local tests; the documented funded execution is the Signal example.
+
+[Public demo](https://p-0c87d8c871ce4927a8527f3a52bac0a8.lojasnova.com.br/) · [Submission kit](docs/SUBMISSION_KIT.md)
 
 ## Judge quick start
 

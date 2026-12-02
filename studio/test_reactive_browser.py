@@ -614,10 +614,13 @@ class WorkbenchBrowserTests(StaticLiveServerTestCase):
         page=self.page
         page.set_viewport_size({"width":1366,"height":768})
         self.open_workbench()
-        main=page.locator(".designer-main").bounding_box()
-        drafts=page.locator(".designer-sidebar").bounding_box()
-        canvas=page.locator("#wf-canvas").bounding_box()
-        inspector=page.locator(".designer-inspector").bounding_box()
+        expect(page.locator("#wf-drafts")).to_have_attribute("data-state","ready")
+        # Measure in one browser task after asynchronous draft hydration.
+        boxes=page.evaluate("""() => Object.fromEntries([".designer-main",".designer-sidebar","#wf-canvas",".designer-inspector"].map(selector=>[selector,document.querySelector(selector).getBoundingClientRect().toJSON()]))""")
+        main=boxes[".designer-main"]
+        drafts=boxes[".designer-sidebar"]
+        canvas=boxes["#wf-canvas"]
+        inspector=boxes[".designer-inspector"]
         self.assertLessEqual(drafts["height"],140)
         self.assertLessEqual(drafts["y"]+drafts["height"],main["y"]+2)
         self.assertGreater(inspector["x"],canvas["x"])
@@ -627,6 +630,7 @@ class WorkbenchBrowserTests(StaticLiveServerTestCase):
         self.preview()
         page.locator("#wf-save").click()
         expect(page.locator("#wf-drafts .library-item")).to_have_count(1)
+        expect(page.locator("#wf-drafts")).to_have_attribute("data-state","ready")
         expect(page.locator("#wf-draft-empty")).to_be_hidden()
         page.set_viewport_size({"width":390,"height":844})
         canvas=page.locator("#wf-canvas").bounding_box()
@@ -678,3 +682,18 @@ class WorkbenchBrowserTests(StaticLiveServerTestCase):
         with patch.object(acceptance,"BASE",self.live_server_url), patch.object(acceptance,"OUTPUT",Path("ci-visual-screenshots")):
             acceptance.OUTPUT.mkdir(exist_ok=True)
             acceptance.check(self.browser,"mobile",390,844)
+
+    def test_section_navigation_resets_scroll_and_preserves_inputs(self):
+        page=self.page
+        self.open_workbench()
+        page.locator("#wf-example").click()
+        self.preview()
+        page.locator("#wf-output").scroll_into_view_if_needed()
+        page.locator("#wf-next-result a[data-wb-link=evidence]").click()
+        expect(page.locator("#verify")).to_be_focused()
+        self.assertLessEqual(page.evaluate("window.scrollY"),page.locator("#workbench").evaluate("(e)=>e.offsetTop")+2)
+        page.locator('.wb-tabs [data-wb-link="build"]').click()
+        expect(page.locator("#build")).to_be_focused()
+        expect(page.locator('#wf-form [name=minimum]')).to_have_value("100")
+        expect(page.locator("#wf-status")).to_have_text("Condition matched")
+        self.assert_no_errors()

@@ -421,13 +421,15 @@
  const root=document.querySelector('#workbench');if(!root)return;
  const panels=[...root.querySelectorAll('[data-wb-panel]')],links=[...root.querySelectorAll('.wb-tabs [data-wb-link]')];
  const hashes={build:'build',events:'events',evidence:'verify',manage:'manage'};
- function show(){
+ let activePanel=null;
+ function show(reposition=false){
   const key=Object.keys(hashes).find(k=>hashes[k]===location.hash.slice(1))||'build';
   for(const p of panels)p.hidden=p.dataset.wbPanel!==key;
   for(const l of links){if(l.dataset.wbLink===key)l.setAttribute('aria-current','page');else l.removeAttribute('aria-current');}
+  const changed=activePanel!==key;activePanel=key;if(reposition&&changed){const panel=panels.find(p=>p.dataset.wbPanel===key);panel.tabIndex=-1;panel.focus({preventScroll:true});root.scrollIntoView({block:'start',behavior:'instant'});}
  }
- root.addEventListener('click',e=>{const a=e.target.closest('[data-wb-link]');if(!a)return;const key=a.dataset.wbLink;if(!hashes[key])return;e.preventDefault();if(location.hash!=='#'+hashes[key])history.pushState(null,'','#'+hashes[key]);show();});
- window.addEventListener('hashchange',show);window.addEventListener('popstate',show);show();
+ root.addEventListener('click',e=>{const a=e.target.closest('[data-wb-link]');if(!a)return;const key=a.dataset.wbLink;if(!hashes[key])return;e.preventDefault();if(location.hash!=='#'+hashes[key])history.pushState(null,'','#'+hashes[key]);show(true);});
+ window.addEventListener('hashchange',()=>show(true));window.addEventListener('popstate',()=>show(true));show();
 })();
 
 (() => {
