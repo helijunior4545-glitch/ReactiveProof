@@ -237,7 +237,7 @@
   document.querySelector('#wf-trigger-summary').textContent=fields.wallet.value||'Select watched wallet';
   document.querySelector('#wf-min-summary').textContent='≥ '+fields.minimum.value+' raw units';
  }
- function dirty(){const guide=document.querySelector('#wf-guided');if(guide&&!guide.hidden)guide.hidden=true;clearComparison();revision++;report=null;exp.disabled=true;result.textContent='';trace.replaceChildren();clearBoundaries();markTemplate('');status.textContent='Unsaved changes';update();syncHandoff();}
+ function dirty(){const inline=document.querySelector('#wf-inline-preview');if(inline){inline.dataset.state='idle';document.querySelector('#wf-inline-verdict').textContent='Awaiting preview';}const guide=document.querySelector('#wf-guided');if(guide&&!guide.hidden)guide.hidden=true;clearComparison();revision++;report=null;exp.disabled=true;result.textContent='';trace.replaceChildren();clearBoundaries();markTemplate('');status.textContent='Unsaved changes';update();syncHandoff();}
  function load(d){
   activeId=d?d.id:'';
   const p=d?d.plan:{name:'My automation',kind:'signal',wallet:'',token:'',minimum:'100',sample:'150'};
@@ -301,6 +301,7 @@
    if(action==='save')activeId=response.id;
    report=action==='save'?response.plan:response;
    status.textContent=(action==='save'?'Draft saved · ':'')+(report.preview.matched?'Condition matched':'Condition not matched');
+   const inline=document.querySelector('#wf-inline-preview');if(inline){inline.dataset.state=report.preview.matched?'matched':'blocked';document.querySelector('#wf-inline-verdict').textContent=report.preview.matched?'Condition matched':'Condition not matched';}
    trace.replaceChildren();
    for(const message of ['Origin event assumed','Threshold '+(report.preview.matched?'matched':'not matched'),report.preview.matched?'Expected callback: record alert':'Expected callback: none']){
     const line=document.createElement('div');line.className='wf-trace-line';line.textContent=message;trace.append(line);

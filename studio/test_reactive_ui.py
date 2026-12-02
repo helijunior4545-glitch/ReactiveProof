@@ -167,4 +167,11 @@ class ReactiveUITests(SimpleTestCase):
 
     def test_release_marker(self):
         for path in ("/","/studio/"):
-            self.assertContains(self.client.get(path),'<meta name="reactiveproof-release" content="7.6">',count=1)
+            self.assertContains(self.client.get(path),'<meta name="reactiveproof-release" content="7.7">',count=1)
+
+    def test_workspace_identity_and_inline_preview(self):
+        for path in ("/","/studio/"):
+            self.assertContains(self.client.get(path),'rel="icon" type="image/svg+xml"',count=1)
+        response=self.client.get("/studio/")
+        self.assertContains(response,'id="wf-inline-preview"',count=1)
+        self.assertContains(response,'class="wb-layout"',count=1)

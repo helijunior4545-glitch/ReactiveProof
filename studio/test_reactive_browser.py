@@ -476,3 +476,23 @@ class WorkbenchBrowserTests(StaticLiveServerTestCase):
 
     def test_judge_journey_mobile(self):
         self.exercise_judge_journey(390,844)
+
+    def test_workspace_inline_preview_and_favicon(self):
+        page=self.page
+        page.set_viewport_size({"width":1440,"height":900})
+        page.goto(self.live_server_url+"/studio/")
+        icon=page.locator('link[rel=icon]').get_attribute("href")
+        response=page.request.get(self.live_server_url+icon) if icon.startswith("/") else page.request.get(icon)
+        self.assertTrue(response.ok)
+        self.assertIn('viewBox="0 0 64 64"',response.text())
+        page.locator("#wf-example").click()
+        self.preview()
+        expect(page.locator("#wf-inline-verdict")).to_have_text("Condition matched")
+        expect(page.locator("#wf-inline-preview")).to_have_attribute("data-state","matched")
+        page.locator('#wf-form [data-node="condition"]').click()
+        page.locator('#wf-form [name=minimum]').fill("151")
+        expect(page.locator("#wf-inline-verdict")).to_have_text("Awaiting preview")
+        self.preview(False)
+        expect(page.locator("#wf-inline-verdict")).to_have_text("Condition not matched")
+        self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"),1442)
+        self.assert_no_errors()

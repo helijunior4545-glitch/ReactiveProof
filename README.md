@@ -1,4 +1,4 @@
-# ReactiveProof — V7.6
+# ReactiveProof — V7.7
 
 Independent visual event-driven automation tooling for Reactive Omni. New product prototype, not affiliated with Reactive Network.
 
