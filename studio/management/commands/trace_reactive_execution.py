@@ -4,6 +4,8 @@ from pathlib import Path
 from django.core.management.base import BaseCommand, CommandError
 from django.core.management import call_command
 from studio.reactive_trace import TraceForm, trace_execution
+from studio.reactive_evidence import RPC_TRANSPORT
+from studio.reactive_cast_rpc import cast_rpc
 from studio.reactive_correlation import topic, hexword
 
 KEYS={"ORIGIN_ADDRESS","REACTOR_ADDRESS","DESTINATION_ADDRESS","AUTOMATION_KIND",
@@ -62,6 +64,7 @@ def receipt_parameters(path,plan,index=None):
 class Command(BaseCommand):
     help="Read-only trace from deployment addresses.env and an origin receipt. Optionally export a fresh correlated snapshot."
     def add_arguments(self,parser):
+        parser.add_argument("--cast-rpc",action="store_true",help="Use local read-only Foundry Cast RPC transport")
         parser.add_argument("--deployment-dir",required=True)
         parser.add_argument("--origin-receipt",required=True)
         parser.add_argument("--log-index",type=int)
@@ -71,6 +74,13 @@ class Command(BaseCommand):
         parser.add_argument("--output",required=True,help="New local trace report path")
         parser.add_argument("--snapshot",help="New local public snapshot path; only written after correlation")
     def handle(self,*args,**options):
+        token=RPC_TRANSPORT.set(cast_rpc if options.get("cast_rpc") else None)
+        try:
+            return self.collect(**options)
+        finally:
+            RPC_TRANSPORT.reset(token)
+
+    def collect(self,**options):
         output=Path(options["output"])
         snapshot=Path(options["snapshot"]) if options.get("snapshot") else None
         try:

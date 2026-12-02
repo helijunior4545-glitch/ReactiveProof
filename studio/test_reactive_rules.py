@@ -429,3 +429,35 @@ class RuleTests(TestCase):
                         file.write_text(json.dumps(plan))
                         result=subprocess.run([sys.executable,str(script),str(file)],capture_output=True,text=True,timeout=10)
                         self.assertNotEqual(result.returncode,0)
+
+
+class CastEvidenceTransportTests(TestCase):
+    def test_cast_transport_read_only_and_scoped(self):
+        import json
+        from subprocess import CompletedProcess, TimeoutExpired
+        from unittest.mock import patch
+        from studio.reactive_cast_rpc import cast_rpc
+        from studio.reactive_evidence import RPC_TRANSPORT, rpc
+        url="https://rpc.example"
+        args=[{"address":"0x"+"11"*20,"topics":["0x"+"22"*32]}]
+        with patch("studio.reactive_cast_rpc.subprocess.run",return_value=CompletedProcess([],0,b"[]",b"")) as run:
+            token=RPC_TRANSPORT.set(cast_rpc)
+            try:
+                self.assertEqual(rpc(url,"eth_getLogs",args),[])
+                argv=run.call_args.args[0]
+                self.assertEqual(argv[:6],["cast","rpc","--rpc-url",url,"--raw","eth_getLogs"])
+                self.assertEqual(json.loads(argv[6]),args)
+                with self.assertRaises(ValueError):
+                    rpc(url,"eth_sendRawTransaction",["0x01"])
+                with self.assertRaises(ValueError):
+                    rpc("https://rpc.example/?secret=abc","eth_chainId",[])
+                self.assertEqual(run.call_count,1)
+            finally:
+                RPC_TRANSPORT.reset(token)
+        self.assertIsNone(RPC_TRANSPORT.get())
+        with patch("studio.reactive_cast_rpc.subprocess.run",return_value=CompletedProcess([],1,b"",b"secret")):
+            with self.assertRaisesRegex(ValueError,"Cast RPC failed"):
+                cast_rpc(url,"eth_chainId",[])
+        with patch("studio.reactive_cast_rpc.subprocess.run",side_effect=TimeoutExpired("cast",20)):
+            with self.assertRaisesRegex(ValueError,"timed out"):
+                cast_rpc(url,"eth_chainId",[])

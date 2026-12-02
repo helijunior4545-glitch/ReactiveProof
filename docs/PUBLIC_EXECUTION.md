@@ -9,3 +9,7 @@ python manage.py export_reactive_evidence --settings=realmproof.settings_local \
  --minimum 100 --log-index 0 --output /tmp/reactiveproof-public-run.json
 ```
 Review the resulting snapshot, verify the deployed contracts and callback provenance independently, then explicitly copy the file to studio/public_execution.json and commit it for publication. Do not use test fixtures or manually invoked callbacks. Public rendering rechecks correlation within archived receipt data; a repository-controlled snapshot is not a live RPC attestation, finality proof or proof of bytecode identity. No private key, RPC URL or password is included. No real run has been exported or published by V5.9.1. No migration or new dependency.
+
+## V5.9.3-pre.14 — local read-only Cast transport
+
+The operator reported a successful Signal 150, processed(eventId)=true and recorded(eventId)=true, and latestValue=150 on the destination. The Python HTTP trace failed on the origin RPC; a three-receipt snapshot remains unpublished. The trace command accepts --cast-rpc to use the working Foundry transport for its read-only chain/receipt/log methods, including the nested snapshot export. The web application continues using bounded HTTPS requests, now with an explicit user agent and an eight-second timeout. Use bounded search windows and review the actual receipt snapshot before publication. No live receipt hashes are fabricated.

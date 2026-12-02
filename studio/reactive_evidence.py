@@ -1,5 +1,6 @@
 """Operator-only, read-only receipt inspection. No signing or user-supplied RPC URLs."""
 import json
+from contextvars import ContextVar
 import os
 import re
 from urllib.request import Request, build_opener, HTTPRedirectHandler
@@ -46,13 +47,18 @@ class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         return None
 
+RPC_TRANSPORT = ContextVar('reactive_rpc_transport', default=None)
+
 def rpc(url, method, params):
     parsed = urlsplit(url)
     if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password or parsed.fragment:
         raise ValueError("Invalid RPC configuration")
+    transport = RPC_TRANSPORT.get()
+    if transport is not None:
+        return transport(url, method, params)
     body = json.dumps({"jsonrpc":"2.0","id":1,"method":method,"params":params}).encode()
-    request = Request(url, data=body, headers={"Content-Type":"application/json","Accept":"application/json"})
-    with build_opener(NoRedirect()).open(request, timeout=3) as response:
+    request = Request(url, data=body, headers={"Content-Type":"application/json","Accept":"application/json","User-Agent":"ReactiveProof/1.0"})
+    with build_opener(NoRedirect()).open(request, timeout=8) as response:
         raw = response.read(262145)
     if len(raw)>262144:
         raise ValueError("RPC response too large")
