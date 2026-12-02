@@ -237,7 +237,16 @@
   document.querySelector('#wf-trigger-summary').textContent=fields.wallet.value||'Select watched wallet';
   document.querySelector('#wf-min-summary').textContent='≥ '+fields.minimum.value+' raw units';
  }
- function dirty(){const inline=document.querySelector('#wf-inline-preview');if(inline){inline.dataset.state='idle';document.querySelector('#wf-inline-verdict').textContent='Awaiting preview';}const guide=document.querySelector('#wf-guided');if(guide&&!guide.hidden)guide.hidden=true;clearComparison();revision++;report=null;exp.disabled=true;result.textContent='';trace.replaceChildren();clearBoundaries();markTemplate('');status.textContent='Unsaved changes';update();syncHandoff();}
+ function paintCanvas(state){
+  const canvas=document.querySelector('#wf-canvas');if(!canvas)return;
+  const states={idle:['idle','idle','idle'],pending:['pending','pending','pending'],matched:['assumed','matched','expected'],blocked:['assumed','blocked','skipped'],error:['idle','idle','idle']};
+  const labels={idle:'Awaiting preview',pending:'Validating…',assumed:'Origin event assumed',matched:'Threshold matched',expected:'Expected: record alert',blocked:'Threshold not matched',skipped:'No callback expected'};
+  const values=states[state]||states.idle;canvas.dataset.previewState=state;
+  ['trigger','condition','action'].forEach((key,index)=>{const node=canvas.querySelector('[data-node="'+key+'"]');node.dataset.result=values[index];node.querySelector('[data-node-result]').textContent=labels[values[index]];});
+  canvas.querySelector('[data-edge=origin]').dataset.result=state==='matched'||state==='blocked'?'assumed':'idle';
+  canvas.querySelector('[data-edge=callback]').dataset.result=state==='matched'?'expected':state==='blocked'?'skipped':'idle';
+ }
+ function dirty(){paintCanvas('idle');const inline=document.querySelector('#wf-inline-preview');if(inline){inline.dataset.state='idle';document.querySelector('#wf-inline-verdict').textContent='Awaiting preview';}const guide=document.querySelector('#wf-guided');if(guide&&!guide.hidden)guide.hidden=true;clearComparison();revision++;report=null;exp.disabled=true;result.textContent='';trace.replaceChildren();clearBoundaries();markTemplate('');status.textContent='Unsaved changes';update();syncHandoff();}
  function load(d){
   activeId=d?d.id:'';
   const p=d?d.plan:{name:'My automation',kind:'signal',wallet:'',token:'',minimum:'100',sample:'150'};
@@ -293,13 +302,14 @@
   for(const name of ['name','wallet','token','minimum','sample']){
    const field=fields[name];if(!field.disabled&&!field.checkValidity()){selectNode(name==='minimum'?'condition':'trigger');field.reportValidity();return;}
   }
-  const current=++revision;report=null;exp.disabled=true;clearBoundaries();setBusy(true);status.textContent='Validating workflow…';
+  const current=++revision;report=null;exp.disabled=true;clearBoundaries();setBusy(true);paintCanvas('pending');const pendingInline=document.querySelector('#wf-inline-preview');if(pendingInline){pendingInline.dataset.state='pending';document.querySelector('#wf-inline-verdict').textContent='Validating…';}status.textContent='Validating workflow…';
   try{
    const data=new FormData(form);data.set('action',action);if(action==='save'&&activeId)data.set('id',activeId);
    const response=await request(data);
    if(current!==revision){if(action==='save')await refresh();return;}
    if(action==='save')activeId=response.id;
    report=action==='save'?response.plan:response;
+   paintCanvas(report.preview.matched?'matched':'blocked');
    status.textContent=(action==='save'?'Draft saved · ':'')+(report.preview.matched?'Condition matched':'Condition not matched');
    const inline=document.querySelector('#wf-inline-preview');if(inline){inline.dataset.state=report.preview.matched?'matched':'blocked';document.querySelector('#wf-inline-verdict').textContent=report.preview.matched?'Condition matched':'Condition not matched';}
    trace.replaceChildren();
@@ -318,7 +328,7 @@
    }
    result.textContent=JSON.stringify(report.deployment,null,2);exp.disabled=false;
    if(action==='save')await refresh();
-  }catch(error){if(current===revision)status.textContent=error.message;}finally{setBusy(false);}
+  }catch(error){if(current===revision){paintCanvas('error');const inline=document.querySelector('#wf-inline-preview');if(inline){inline.dataset.state='idle';document.querySelector('#wf-inline-verdict').textContent='Preview unavailable';}status.textContent=error.message;}}finally{setBusy(false);}
  }
  form.noValidate=true;
  for(const node of form.querySelectorAll('[data-node]'))node.addEventListener('click',()=>selectNode(node.dataset.node));
