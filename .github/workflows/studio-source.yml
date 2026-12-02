@@ -30,6 +30,16 @@ jobs:
           npm ci --no-audit --no-fund
           npm run build
 
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: stable
+      - name: Compile browser deployment artifacts
+        working-directory: omni
+        run: |
+          bash scripts/install-omni-lib.sh
+          forge build
+          python3 scripts/export_browser_artifacts.py ../studio/static/reactive/contracts.json --commit "$GITHUB_SHA"
+
       - name: Package source snapshot
         run: |
           set -euo pipefail
@@ -44,6 +54,7 @@ jobs:
             tar -x -C "$snapshot"
           install -D -m 0644 studio/static/studio/react/landing.js \
             "$snapshot/studio/static/studio/react/landing.js"
+          install -D -m 0644 studio/static/reactive/contracts.json "$snapshot/studio/static/reactive/contracts.json"
           (cd "$snapshot" && find . -type f -print0 | tar --null -T - -czf "$stage/studio-source.tar.gz")
           printf 'FROM scratch\nCOPY studio-source.tar.gz /studio-source.tar.gz\n' > "$stage/Dockerfile"
 

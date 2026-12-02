@@ -23,6 +23,13 @@ jobs:
       - run: python3 -m unittest discover -s scripts -p 'test_*.py' -v
       - run: forge build
       - run: forge test -vv
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python3 scripts/export_browser_artifacts.py /tmp/reactiveproof-contracts.json --commit "$GITHUB_SHA"
+      - run: node --test ../studio/static/reactive/deployment.test.cjs
+        env:
+          REACTIVE_ARTIFACTS: /tmp/reactiveproof-contracts.json
       - run: bash scripts/test_create_cli.sh
   django:
     runs-on: ubuntu-latest
@@ -40,6 +47,7 @@ jobs:
           node-version: '22'
       - run: node --check studio/static/reactive/product.js
       - run: node --check studio/static/reactive/wallet.js
+      - run: node --check studio/static/reactive/deployment.js
   browser:
     # Playwright 1.56 supports Ubuntu 24.04, not the current 26.04 latest runner.
     runs-on: ubuntu-24.04

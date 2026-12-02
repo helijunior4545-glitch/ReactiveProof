@@ -1,0 +1,6 @@
+# Browser deployment — staged implementation
+
+V9.1.1: optional EIP-1193 connection, network selection and read-only balance checks. No sending.
+V9.2: source publication compiles the four contracts with the existing pinned Solidity version and Reactive dependency revision, exports an allowlisted creation bytecode bundle with source commit and per-artifact SHA-256, and packages it as a static file. CI compares constructor encoding with Foundry cast on the real compiled artifacts. The offline module rejects example addresses, malformed uint256 values, zero funding for payable stages and unsupported kinds. No provider calls or transaction sends are present in this module. Checksums detect corruption, not a malicious source publisher; source provenance and deployment configuration require review.
+
+V9.3 must integrate the bundle with the validated plan and connected wallet, confirm account/chain immediately before each explicit send, estimate fees and verify balances, inspect transaction and successful receipt before advancing, verify deployed runtime/wiring, retain public hashes and handle pending or ambiguous outcomes without automatic retry. Activation must follow verified wiring and require its own explicit consent. No live browser deployment is claimed in V9.2. The existing CLI remains the working deployment path.
