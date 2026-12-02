@@ -1,8 +1,12 @@
-# ReactiveProof — V7.4
+# ReactiveProof — V7.5
 
 Independent visual event-driven automation tooling for Reactive Omni. New product prototype, not affiliated with Reactive Network.
 
 The landing includes a local, interactive threshold simulation requiring no account or wallet. Continue in workbench carries the selected bounded demo amounts into a fictional Signal configuration and runs a server-validated preview without saving a draft or sending a transaction. Saved workflows can be imported and compared against a session baseline. The [demo guide](docs/DEMO_GUIDE.md) explains how to inspect the public execution and load its archived Signal parameters as a new simulation, then prepare a validated local deployment handoff. The landing links to one unified workbench at /studio/: templates, visual rule previews, session drafts, operator event discovery, cross-chain receipt correlation and deployment readiness. The first funded cross-chain Signal run has been reported successful by the local operator, with all three transaction receipts correlated. See [first execution evidence](docs/FIRST_EXECUTION.md) and the [operator trace report](docs/evidence/first-signal-trace.json). The operator-exported receipt snapshot is published in [studio/public_execution.json](studio/public_execution.json) and re-correlated by the public workbench without requiring sign-in or live RPC. Verify execution also exports a portable Markdown report and a sanitized receipt archive with a matching SHA-256 checksum. The new Solidity core is in [omni/](omni/README.md). Imported RealmProof components remain in the repository for provenance and potential dependency reuse, but the former public Gno product routes are not exposed by the new URL configuration. See [provenance](docs/REACTIVEPROOF_PROVENANCE.md).
+
+## Judge quick start
+
+Try the landing sliders, continue into the workbench, inspect the automatic preview, change the threshold, and select Verify execution to inspect the three archived receipts. Download the technical report and receipt archive to verify file consistency. No login or wallet required. See the [judge walkthrough and acceptance tests](docs/DEMO_GUIDE.md#v75--two-minute-judge-walkthrough-target-not-measured).
 
 ## Local preview
 

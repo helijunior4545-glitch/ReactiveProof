@@ -19,3 +19,22 @@ The staff-only Verify execution trace now explains each stage status and disting
 ## V6.5 — Portable public execution evidence
 
 Verify execution offers a Markdown technical report and a sanitized JSON receipt archive, generated from the same validated published snapshot. The report includes chain IDs, contracts, blocks, transaction hashes, threshold, matched raw amount, event ID and SHA-256 of the deterministic downloaded archive. The checksum is for file consistency, not authenticity or consensus finality. Both endpoints are public GET downloads, fail closed for missing/corrupt evidence, and perform no RPC queries. Preview exports remain separate. No new transaction, dependency, migration or contract change. The original snapshot file is unchanged.
+
+## V7.5 — Two-minute judge walkthrough (target, not measured)
+
+1. Open the landing page. The default example compares 150 raw units with a threshold of 100.
+2. Move the threshold to 300. Observe that the expected callback becomes "No callback".
+3. Click Continue in workbench. The same values load into a fictional Signal workflow and a server-validated preview runs automatically.
+4. Inspect preview, then export the simulation JSON if desired. Change the threshold to 100 and run another preview.
+5. Select Verify execution. Review the archived outcome, three correlated receipts and recorded value 150. Expand receipt details and the common event identifier. External explorers allow separate review.
+6. Download the receipt archive and execution report; compare the SHA-256 checksum against the downloaded bytes.
+
+No account, funded signer, wallet extension or live RPC is required for this guest journey. The simulation is not a replay or live transaction. The published snapshot is operator-exported evidence, not an independent finality attestation.
+
+Automated acceptance tests cover the continuous journey at desktop (1440×900) and mobile (390×844), assert the same input values, distinguish simulation exports from archived evidence, check checksum consistency, verify no saved draft or operator UI appears, and require only same-origin requests with two workflow preview POSTs. Run with:
+
+```sh
+python manage.py test studio.test_reactive_browser.WorkbenchBrowserTests.test_judge_journey_desktop studio.test_reactive_browser.WorkbenchBrowserTests.test_judge_journey_mobile --settings=realmproof.settings_browser_test -v 2
+```
+
+Hosted deployment inspection and real human usability timing remain separate checks.

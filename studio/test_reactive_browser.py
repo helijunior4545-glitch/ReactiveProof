@@ -410,3 +410,69 @@ class WorkbenchBrowserTests(StaticLiveServerTestCase):
         expect(page.locator("#wf-form")).to_have_attribute("aria-busy","false")
         self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"),392)
         self.assert_no_errors()
+
+    def exercise_judge_journey(self, width, height):
+        import hashlib
+        from urllib.parse import urlsplit
+        page=self.page
+        page.set_viewport_size({"width":width,"height":height})
+        requests=[]
+        page.on("request",lambda req:requests.append((req.method,req.url,req.post_data)))
+        page.goto(self.live_server_url+"/")
+        expect(page.locator("#demo-verdict")).to_have_text("Automation would trigger.")
+        page.locator("#demo-threshold").focus()
+        page.locator("#demo-threshold").press("End")
+        expect(page.locator("#demo-verdict")).to_have_text("Automation would not trigger.")
+        page.locator("#demo-continue").click()
+        expect(page.locator("#wf-status")).to_have_text("Condition not matched")
+        expect(page.locator("#wf-form [name=minimum]")).to_have_value("300")
+        expect(page.locator("#wf-form [name=sample]")).to_have_value("150")
+        expect(page.locator("#wf-form")).to_have_attribute("aria-busy","false")
+        self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"),width+2)
+        page.locator("#wf-guided-result").click()
+        expect(page.locator("#wf-status")).to_be_focused()
+        with page.expect_download() as exported:
+            page.locator("#wf-export").click()
+        plan=json.loads(Path(exported.value.path()).read_text())
+        self.assertFalse(plan["live"])
+        self.assertFalse(plan["preview"]["matched"])
+        self.assertEqual(plan["preview"]["transactions"],[])
+        self.assertEqual(plan["deployment"]["status"],"not_deployed")
+        page.locator("#wf-form [name=minimum]").fill("100")
+        self.preview()
+        page.locator('.wb-tabs [data-wb-link="evidence"]').click()
+        expect(page).to_have_url(self.live_server_url+"/studio/#verify")
+        expect(page.locator(".execution-count")).to_contain_text("3/3")
+        expect(page.locator(".public-execution .trace-stage")).to_have_count(3)
+        expect(page.locator(".execution-values")).to_contain_text("150")
+        for stage in page.locator(".public-execution .trace-stage").all():
+            stage.locator("summary").click()
+            expect(stage.locator("code").nth(1)).to_be_visible()
+            self.assertRegex(stage.locator("code").nth(1).inner_text(),r"^0x[0-9a-f]{64}$")
+        page.locator(".correlation-details summary").click()
+        expect(page.locator(".correlation-details .trace-id")).to_be_visible()
+        with page.expect_download() as receipt:
+            page.get_by_role("link",name="Download receipt archive").click()
+        archive=Path(receipt.value.path()).read_bytes()
+        with page.expect_download() as report:
+            page.get_by_role("link",name="Download execution report").click()
+        report_text=Path(report.value.path()).read_text()
+        self.assertIn(hashlib.sha256(archive).hexdigest(),report_text)
+        self.assertIn("3/3 receipts matched",report_text)
+        self.assertEqual(self.session_drafts(page),[])
+        expect(page.locator("#trace-discovery")).to_have_count(0)
+        self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"),width+2)
+        origin=urlsplit(self.live_server_url).netloc
+        self.assertTrue(all(urlsplit(url).netloc==origin for _,url,_ in requests),requests)
+        posts=[(urlsplit(url).path,body) for method,url,body in requests if method=="POST"]
+        self.assertEqual(len(posts),2,posts)
+        for path,body in posts:
+            self.assertEqual(path,"/studio/api/workflows/")
+            self.assertIn("preview",body)
+        self.assert_no_errors()
+
+    def test_judge_journey_desktop(self):
+        self.exercise_judge_journey(1440,900)
+
+    def test_judge_journey_mobile(self):
+        self.exercise_judge_journey(390,844)
