@@ -63,12 +63,19 @@ if [[ "$AUTOMATION_KIND" == erc20_transfer ]]; then
   code=$(cast code "$TOKEN_ADDRESS" --rpc-url "$ORIGIN_RPC")
   [[ "$code" =~ ^0x[0-9a-fA-F]+$ && "$code" != 0x0 ]]
 fi
+# Explicit recovery mode only: independently revalidate the original creation.
+recovered_origin=
+if [[ -n "${RESUME_ORIGIN_DIR:-}" ]]; then
+  [[ "$AUTOMATION_KIND" == signal && "$RESUME_ORIGIN_DIR" == /* ]] || { echo "Recovery requires a Signal Origin and absolute evidence path" >&2; exit 1; }
+  recovered_origin=$(bash scripts/recover-origin.sh "$RESUME_ORIGIN_DIR")
+fi
 mkdir "$DEPLOYMENT_DIR"
 trap 'echo "Deployment stopped; inspect saved receipts and chain state before retrying." >&2' ERR
 deploy() {
   local rpc="$1" label="$2" contract="$3" value="$4"; shift 4
   local args=()
   if (( $# )); then args=(--constructor-args "$@"); fi
+  echo "Deploying $label on $rpc" >&2
   forge create "$contract" --rpc-url "$rpc" --account "$KEYSTORE_ACCOUNT" --from "$SIGNER_ADDRESS" --value "$value" --broadcast --json "${args[@]}" | tee "$DEPLOYMENT_DIR/$label.json" >&2
   local address tx
   address=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["deployedTo"])' "$DEPLOYMENT_DIR/$label.json")
@@ -84,7 +91,13 @@ if [[ "$AUTOMATION_KIND" == erc20_transfer ]]; then
   if [[ "$TRANSFER_DIRECTION" == incoming ]]; then inbound=true; fi
   reactor=$(deploy "$OMNI_RPC" reactor src/TransferReactor.sol:TransferReactor "$REACTOR_FUND_WEI" "$ORIGIN_CHAIN_ID" "$origin" "$DESTINATION_CHAIN_ID" "$WATCHED_USER" "$THRESHOLD" "$inbound")
 else
-  origin=$(deploy "$ORIGIN_RPC" origin src/Origin.sol:Origin 0)
+  if [[ -n "$recovered_origin" ]]; then
+    origin="$recovered_origin"
+    cp -- "$RESUME_ORIGIN_DIR/origin.json" "$RESUME_ORIGIN_DIR/origin.receipt.json" "$DEPLOYMENT_DIR/"
+    echo "Reusing validated Origin: $origin" >&2
+  else
+    origin=$(deploy "$ORIGIN_RPC" origin src/Origin.sol:Origin 0)
+  fi
   reactor=$(deploy "$OMNI_RPC" reactor src/Reactor.sol:Reactor "$REACTOR_FUND_WEI" "$ORIGIN_CHAIN_ID" "$origin" "$DESTINATION_CHAIN_ID" "$WATCHED_USER" "$THRESHOLD")
 fi
 destination=$(deploy "$DESTINATION_RPC" destination src/Destination.sol:Destination "$DESTINATION_FUND_WEI" "$DESTINATION_PROXY" "$reactor")

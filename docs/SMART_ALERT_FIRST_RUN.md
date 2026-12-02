@@ -23,3 +23,7 @@ For funding, use dedicated testnet accounts only: Base Sepolia ETH (https://www.
 ## V5.9.3-pre.9 — Foundry CLI compatibility
 
 First funded operator attempt stopped at argument parsing: Foundry 1.10.1 rejected `--sender` for `forge create`. Use `--from` and the encrypted `--account` instead. Check CLI flags and decrypt/compare the signer before making any broadcast. CI checks the installed CLI help and guards against the invalid flag. Inspect the failed evidence directory and pending/latest nonces before using a new output directory. The failed attempt does not establish a live deployment or callback.
+
+## V5.9.3-pre.10 — Recover a mined Origin
+
+For a Signal run interrupted after the first creation only, set RESUME_ORIGIN_DIR to the absolute directory containing origin.json and origin.receipt.json, and DEPLOYMENT_DIR to a new absolute directory. The recovery guard requires origin nonce 1, both other chain nonces 0 (latest and pending), no nonempty later artifacts, matching saved and freshly fetched successful creation receipts, and identical on-chain Origin runtime bytecode. It copies the Origin evidence into the new directory and skips redeployment. Any mismatch stops before broadcasting. This is deliberately not general resumption; later interruptions require manual review. No callback is claimed.
