@@ -42,7 +42,7 @@ class WorkbenchBrowserTests(StaticLiveServerTestCase):
 
     def open_workbench(self):
         self.page.goto(self.live_server_url+"/")
-        self.page.locator(".hero .primary").click()
+        self.page.locator("#hero-workbench").click()
         expect(self.page).to_have_url(self.live_server_url+"/studio/")
         expect(self.page.locator("#wf-form")).to_be_visible()
 
@@ -388,5 +388,25 @@ class WorkbenchBrowserTests(StaticLiveServerTestCase):
         expect(correlation.locator("code").first).to_be_hidden()
         correlation.locator("summary").click()
         expect(correlation.locator("code").first).to_be_visible()
+        self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"),392)
+        self.assert_no_errors()
+
+    def test_refined_controls_keyboard_and_reduced_motion(self):
+        page=self.page
+        page.emulate_media(reduced_motion="reduce")
+        page.set_viewport_size({"width":390,"height":844})
+        page.goto(self.live_server_url+"/")
+        expect(page.locator("#hero-workbench")).to_have_count(1)
+        expect(page.locator("#demo-continue")).to_have_count(1)
+        slider=page.locator("#demo-threshold")
+        slider.focus()
+        slider.press("End")
+        expect(page.locator("#demo-verdict")).to_have_text("Automation would not trigger.")
+        self.assertEqual(page.locator("#demo-verdict").evaluate("(el) => getComputedStyle(el).transitionDuration"),"0s")
+        page.locator("#hero-workbench").click()
+        expect(page.locator("#wf-form")).to_be_visible()
+        page.locator("#wf-example").click()
+        self.preview()
+        expect(page.locator("#wf-form")).to_have_attribute("aria-busy","false")
         self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"),392)
         self.assert_no_errors()

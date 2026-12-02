@@ -249,7 +249,7 @@
  let comparisonRevision=0;
  function clearComparison(){comparisonRevision++;compareStatus.textContent='';compareResults.replaceChildren();}
  function syncCompare(){compare.disabled=busy||!baseline.value;baseline.disabled=busy;}
- function setBusy(value){busy=value;save.disabled=submit.disabled=value;if(importer)importer.disabled=value;syncCompare();syncHandoff();}
+ function setBusy(value){busy=value;form.setAttribute("aria-busy",String(value));status.dataset.busy=String(value);save.disabled=submit.disabled=value;if(importer)importer.disabled=value;syncCompare();syncHandoff();}
  baseline.addEventListener('change',()=>{clearComparison();syncCompare();});
  compare.addEventListener('click',async()=>{
   if(busy||!baseline.value)return;
