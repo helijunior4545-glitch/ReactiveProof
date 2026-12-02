@@ -499,3 +499,16 @@
  sample.addEventListener('input',render);threshold.addEventListener('input',render);
  root.querySelector('#demo-reset').addEventListener('click',()=>{sample.value='150';threshold.value='100';render();});render();
 })();
+
+// V7.9: optional clipboard enhancement; native receipt disclosure works without it.
+(() => {
+ const root=document.querySelector('.public-execution'), status=document.querySelector('#proof-copy-status');
+ if(!root||!status||!navigator.clipboard||typeof navigator.clipboard.writeText!=='function')return;
+ for(const button of root.querySelectorAll('[data-copy-value]')){
+  button.hidden=false;
+  button.addEventListener('click',async()=>{
+   try{await navigator.clipboard.writeText(button.dataset.copyValue);status.textContent='Copied '+(button.dataset.copyValue===root.querySelector('.trace-id')?.textContent?'event ID':'transaction hash')+' to clipboard.';}
+   catch{status.textContent='Clipboard unavailable. Select and copy the identifier manually.';}
+  });
+ }
+})();
