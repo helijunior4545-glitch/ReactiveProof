@@ -699,7 +699,7 @@ class WorkbenchBrowserTests(StaticLiveServerTestCase):
         self.assert_no_errors()
 
     def test_wallet_readiness_explicit_connection_and_balance(self):
-        self.context.add_init_script("""() => {
+        self.context.add_init_script("""(() => {
           const listeners={}, calls=[];let chain='0x14a34',account='0x'+'ab'.repeat(20);
           window.walletCalls=calls;
           window.ethereum={on:(name,fn)=>listeners[name]=fn,removeListener:(name)=>delete listeners[name],
@@ -711,11 +711,12 @@ class WorkbenchBrowserTests(StaticLiveServerTestCase):
               throw Error('unexpected '+method);
             }};
           window.changeWallet=()=>{account='0x'+'cd'.repeat(20);listeners.accountsChanged?.([account]);};
-        }""")
+        })()""")
         self.open_workbench()
         page=self.page
         page.locator('.wb-tabs [data-wb-link="manage"]').click()
-        self.assertEqual(page.evaluate("walletCalls"),[])
+        self.assertEqual(page.evaluate("typeof window.ethereum.request"),"function")
+        self.assertEqual(page.evaluate("window.walletCalls"),[])
         page.locator("#wallet-connect").click()
         expect(page.locator("#wallet-account")).to_have_text("0x"+"ab"*20)
         for chain,currency in ((84532,"ETH"),(5318007,"REACT"),(1301,"ETH")):
@@ -730,10 +731,11 @@ class WorkbenchBrowserTests(StaticLiveServerTestCase):
         self.assert_no_errors()
 
     def test_wallet_readiness_rejected_connection(self):
-        self.context.add_init_script("""() => {window.ethereum={request:async()=>{throw {code:4001}}};}""")
+        self.context.add_init_script("""(() => {window.ethereum={request:async()=>{throw {code:4001}}};})()""")
         self.open_workbench()
         page=self.page
         page.locator('.wb-tabs [data-wb-link="manage"]').click()
+        self.assertEqual(page.evaluate("typeof window.ethereum.request"),"function")
         page.locator("#wallet-connect").click()
         expect(page.locator("#wallet-status")).to_contain_text("rejected")
         expect(page.locator("#wallet-account")).to_have_text("Not connected")
