@@ -1,4 +1,4 @@
-# ReactiveProof — V8.0 release candidate
+# ReactiveProof — V8.1 release candidate
 
 Independent visual event-driven automation tooling for Reactive Omni. New product prototype, not affiliated with Reactive Network.
 

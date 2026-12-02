@@ -226,7 +226,9 @@
  const boundaries=document.querySelector('#wf-boundaries'), boundaryRows=document.querySelector('#wf-boundary-rows'), cards=[...form.querySelectorAll('[data-template-id]')];
  function clearBoundaries(){if(boundaries)boundaries.hidden=true;if(boundaryRows)boundaryRows.replaceChildren();}
  function markTemplate(id){for(const card of cards)card.setAttribute('aria-pressed',String(card.dataset.templateId===id));}
+ const guideNodes=['trigger','condition','action'];let selectedNode='trigger';
  function selectNode(node){
+  selectedNode=node;const index=guideNodes.indexOf(node);const back=document.querySelector('#wf-step-back'),next=document.querySelector('#wf-step-next');if(back)back.disabled=index===0;if(next){next.textContent=['Next: condition →','Next: action →','Review & preview ↓'][index];}for(const step of form.querySelectorAll('[data-guide-step]')){if(step.dataset.guideStep===node)step.setAttribute('aria-current','step');else step.removeAttribute('aria-current');}
   for(const button of form.querySelectorAll('[data-node]')){const selected=button.dataset.node===node;button.classList.toggle('selected',selected);button.setAttribute('aria-pressed',String(selected));}
   for(const panel of form.querySelectorAll('[data-properties]'))panel.hidden=panel.dataset.properties!==node;
  }
@@ -238,6 +240,8 @@
   document.querySelector('#wf-min-summary').textContent='≥ '+fields.minimum.value+' raw units';
  }
  function paintCanvas(state){
+  const output=document.querySelector('#wf-output');if(output)output.dataset.state=state;
+  const review=document.querySelector('#wf-review-fields'),label=document.querySelector('#wf-review-label');if(review){review.replaceChildren();review.hidden=true;}if(label)label.textContent='PLAN / NOT DEPLOYED';
   const canvas=document.querySelector('#wf-canvas');if(!canvas)return;
   const states={idle:['idle','idle','idle'],pending:['pending','pending','pending'],matched:['assumed','matched','expected'],blocked:['assumed','blocked','skipped'],error:['idle','idle','idle']};
   const labels={idle:'Awaiting preview',pending:'Validating…',assumed:'Origin event assumed',matched:'Threshold matched',expected:'Expected: record alert',blocked:'Threshold not matched',skipped:'No callback expected'};
@@ -310,6 +314,8 @@
    if(action==='save')activeId=response.id;
    report=action==='save'?response.plan:response;
    paintCanvas(report.preview.matched?'matched':'blocked');
+   const review=document.querySelector('#wf-review-fields');if(review){for(const [key,value] of Object.entries({'Workflow':report.name,'Event':names[report.kind],'Minimum (raw units)':report.minimum,'Sample (raw units)':report.sample,'Expected callback':report.preview.matched?'Record alert':'None','Deployment':'Not deployed'})){const group=document.createElement('div'),term=document.createElement('dt'),desc=document.createElement('dd');term.textContent=key;desc.textContent=value;group.append(term,desc);review.append(group);}review.hidden=false;document.querySelector('#wf-review-label').textContent='VALIDATED PLAN / NOT DEPLOYED';}
+   if(action==='preview'&&!guidedEntry){status.tabIndex=-1;status.scrollIntoView({block:'nearest',behavior:'instant'});status.focus({preventScroll:true});}
    status.textContent=(action==='save'?'Draft saved · ':'')+(report.preview.matched?'Condition matched':'Condition not matched');
    const inline=document.querySelector('#wf-inline-preview');if(inline){inline.dataset.state=report.preview.matched?'matched':'blocked';document.querySelector('#wf-inline-verdict').textContent=report.preview.matched?'Condition matched':'Condition not matched';}
    trace.replaceChildren();
@@ -331,6 +337,8 @@
   }catch(error){if(current===revision){paintCanvas('error');const inline=document.querySelector('#wf-inline-preview');if(inline){inline.dataset.state='idle';document.querySelector('#wf-inline-verdict').textContent='Preview unavailable';}status.textContent=error.message;}}finally{setBusy(false);}
  }
  form.noValidate=true;
+ document.querySelector('#wf-step-back')?.addEventListener('click',()=>{const i=guideNodes.indexOf(selectedNode);if(i>0){selectNode(guideNodes[i-1]);form.querySelector('[data-node="'+guideNodes[i-1]+'"]').focus();}});
+ document.querySelector('#wf-step-next')?.addEventListener('click',()=>{const i=guideNodes.indexOf(selectedNode);if(i===2){submit.focus();submit.scrollIntoView({block:'nearest'});return;}const fieldsToCheck=i===0?['wallet','token']:['minimum'];for(const key of fieldsToCheck){const field=fields[key];if(!field.disabled&&!field.checkValidity()){field.reportValidity();return;}}selectNode(guideNodes[i+1]);form.querySelector('[data-node="'+guideNodes[i+1]+'"]').focus();});
  for(const node of form.querySelectorAll('[data-node]'))node.addEventListener('click',()=>selectNode(node.dataset.node));
  for(const button of document.querySelectorAll('.library-item[data-kind]'))button.addEventListener('click',()=>{fields.kind.value=button.dataset.kind;dirty();selectNode('trigger');});
  form.addEventListener('input',dirty);form.addEventListener('submit',e=>{e.preventDefault();run('preview');});
