@@ -81,6 +81,37 @@ class WorkbenchBrowserTests(StaticLiveServerTestCase):
             self.assertEqual(self.session_drafts(page),[])
         self.assert_no_errors()
 
+    def test_signal_example_confirmation_preserves_edits_until_accepted(self):
+        page = self.page
+        page.set_viewport_size({"width": 390, "height": 844})
+        page.goto(self.live_server_url + "/studio/")
+        name = page.locator('#wf-form [name="name"]')
+        name.fill("My edited workflow")
+        quick = page.get_by_role("button", name="Run Signal example")
+        dialog = page.get_by_role("dialog", name="Run the Signal example?")
+        keep_editing = dialog.get_by_role("button", name="Keep editing")
+
+        quick.click()
+        expect(keep_editing).to_be_focused()
+        self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), 392)
+        page.keyboard.press("Escape")
+        expect(dialog).to_be_hidden()
+        expect(quick).to_be_focused()
+        expect(name).to_have_value("My edited workflow")
+
+        quick.click()
+        keep_editing.click()
+        expect(dialog).to_be_hidden()
+        expect(name).to_have_value("My edited workflow")
+
+        quick.click()
+        dialog.get_by_role("button", name="Run example", exact=True).click()
+        expect(dialog).to_be_hidden()
+        expect(name).to_have_value("Example Signal simulation")
+        expect(page.locator("#wf-status")).to_have_text("Condition matched")
+        expect(page.locator("#wf-status")).to_be_focused()
+        self.assert_no_errors()
+
     def test_guest_preview_export_and_drafts(self):
         self.open_workbench()
         page=self.page

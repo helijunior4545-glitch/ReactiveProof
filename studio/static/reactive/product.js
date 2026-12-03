@@ -430,7 +430,24 @@
   load(null);fields.name.value=card.dataset.name;fields.kind.value=card.dataset.kind;fields.minimum.value=card.dataset.minimum;fields.sample.value=card.dataset.sample;
   dirty();markTemplate(card.dataset.templateId);selectNode('trigger');status.textContent='Template loaded — enter your public addresses';fields.wallet.focus();
  });
- const quick=document.querySelector('#wf-quick-preview');if(quick)quick.addEventListener('click',()=>{if(busy)return;if((activeId||revision>0)&&!window.confirm('Start a new example simulation? Save any current changes first.'))return;load(null);fields.name.value='Example Signal simulation';fields.kind.value='signal';fields.wallet.value='0x'+'11'.repeat(20);fields.minimum.value='100';fields.sample.value='150';dirty();selectNode('trigger');run('preview');});
+ const quick=document.querySelector('#wf-quick-preview');
+ const exampleDialog=document.querySelector('#wf-example-dialog');
+ function runSignalExample(){
+  load(null);
+  fields.name.value='Example Signal simulation';
+  fields.wallet.value='0x'+'11'.repeat(20);
+  dirty();
+  run('preview');
+ }
+ quick.addEventListener('click',()=>{
+  if(busy)return;
+  if(!activeId&&revision===0){runSignalExample();return;}
+  exampleDialog.returnValue='cancel';
+  exampleDialog.showModal();
+ });
+ exampleDialog.addEventListener('close',()=>{
+  if(exampleDialog.returnValue==='run'&&!busy)runSignalExample();
+ });
  const example=document.querySelector('#wf-example');if(example)example.addEventListener('click',()=>{if(busy)return;load(null);fields.name.value='Example wallet alert';fields.kind.value='incoming';fields.wallet.value='0x'+'11'.repeat(20);fields.token.value='0x'+'22'.repeat(20);fields.minimum.value='100';fields.sample.value='150';dirty();status.textContent='Fictional example loaded — run preview';});
  const proof=document.querySelector('#wf-proof-example');
  if(proof)proof.addEventListener('click',()=>{
