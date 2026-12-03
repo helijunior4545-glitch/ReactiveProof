@@ -531,6 +531,37 @@ class WorkbenchBrowserTests(StaticLiveServerTestCase):
         self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"),1442)
         self.assert_no_errors()
 
+    def test_threshold_slider_updates_the_exact_sample_and_invalidates_preview(self):
+        page = self.page
+        self.open_workbench()
+        page.locator("#wf-example").click()
+        page.locator('#wf-form [name="kind"]').select_option("outgoing")
+        expect(page.locator("#wf-rule-summary")).to_contain_text("sends the selected ERC-20")
+        self.preview()
+        slider = page.locator("#wf-threshold-slider")
+        sample = page.locator('#wf-form [name="sample"]')
+        outcome = page.locator("#wf-threshold-outcome")
+        slider.press("Home")
+        expect(sample).to_have_value("98")
+        expect(outcome).to_have_text("Below minimum")
+        expect(page.locator("#wf-export")).to_be_disabled()
+        slider.press("ArrowRight")
+        slider.press("ArrowRight")
+        expect(sample).to_have_value("100")
+        expect(outcome).to_have_text("Would trigger")
+
+        maximum = 2**256 - 1
+        page.locator('[data-node="condition"]').click()
+        page.locator('#wf-form [name="minimum"]').fill(str(maximum))
+        slider.press("End")
+        expect(sample).to_have_value(str(maximum))
+        expect(slider).to_have_attribute("aria-valuetext", f"{maximum} raw units")
+        expect(outcome).to_have_text("Would trigger")
+        slider.press("ArrowLeft")
+        expect(sample).to_have_value(str(maximum - 1))
+        expect(outcome).to_have_text("Below minimum")
+        self.assert_no_errors()
+
     def test_canvas_simulation_states_and_invalidation(self):
         page=self.page
         self.open_workbench()

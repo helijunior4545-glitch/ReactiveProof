@@ -240,12 +240,53 @@
   const values={trigger:names[fields.kind.value],wallet:fields.wallet.value||'Required',token:fields.token.value||'Required',condition:'≥ '+fields.minimum.value+' raw units',sample:fields.sample.value+' raw units'};for(const [key,value] of Object.entries(values)){const el=document.querySelector('#wf-check-'+key);if(el)el.textContent=value;}document.querySelector('#wf-check-token-row').hidden=fields.kind.value==='signal';
   const invalid=['name','wallet','token','minimum','sample'].filter(key=>!fields[key].disabled&&!fields[key].checkValidity());document.querySelector('#wf-check-hint').textContent=invalid.length?'Complete required inputs: '+invalid.join(', ')+'.':'Inputs ready for server validation. No transaction will be sent.';
  }
+ const ruleSummary=form.querySelector('#wf-rule-summary');
+ const thresholdSimulator=form.querySelector('#wf-threshold-simulator');
+ const thresholdSlider=form.querySelector('#wf-threshold-slider');
+ const thresholdOutcome=form.querySelector('#wf-threshold-outcome');
+ const maxAmount=(1n<<256n)-1n;
+
+ function readAmount(value){
+  if(!/^[0-9]{1,78}$/.test(value))return null;
+  const amount=BigInt(value);
+  return amount<=maxAmount?amount:null;
+ }
+
+ function updateSimulator(){
+  const minimum=readAmount(fields.minimum.value);
+  const sample=readAmount(fields.sample.value);
+  const event={
+   signal:'an origin signal is published',
+   incoming:'the watched wallet receives the selected ERC-20',
+   outgoing:'the watched wallet sends the selected ERC-20',
+  }[fields.kind.value];
+  ruleSummary.textContent=minimum===null
+   ? 'Record an alert when '+event+'. Enter a valid minimum to finish this rule.'
+   : 'Record an alert when '+event+' and the amount is at least '+minimum+' raw units.';
+
+  thresholdSlider.disabled=minimum===null;
+  if(minimum!==null){
+   const lower=minimum<2n?-minimum:-2n;
+   const remaining=maxAmount-minimum;
+   const upper=remaining<2n?remaining:2n;
+   const offset=sample===null?0n:sample-minimum;
+   const position=offset<lower?lower:offset>upper?upper:offset;
+   thresholdSlider.min=String(lower);
+   thresholdSlider.max=String(upper);
+   thresholdSlider.value=String(position);
+   thresholdSlider.setAttribute('aria-valuetext',String(minimum+position)+' raw units');
+  }
+  const outcome=minimum===null||sample===null?'idle':sample>=minimum?'matched':'blocked';
+  thresholdSimulator.dataset.outcome=outcome;
+  const label={idle:'Enter valid amounts',matched:'Would trigger',blocked:'Below minimum'}[outcome];
+  if(thresholdOutcome.textContent!==label)thresholdOutcome.textContent=label;
+ }
  function update(){
   const token=fields.kind.value!=='signal';fields.token.disabled=!token;fields.token.required=token;document.querySelector('#wf-token-label').hidden=!token;
   if(!token)fields.token.value='';
   document.querySelector('#wf-trigger-title').textContent=names[fields.kind.value];
   document.querySelector('#wf-trigger-summary').textContent=fields.wallet.value||'Select watched wallet';
-  document.querySelector('#wf-min-summary').textContent='≥ '+fields.minimum.value+' raw units';updatePreflight();
+  document.querySelector('#wf-min-summary').textContent='≥ '+fields.minimum.value+' raw units';updatePreflight();updateSimulator();
  }
  function paintCanvas(state){
   const output=document.querySelector('#wf-output');if(output)output.dataset.state=state;const nextResult=document.querySelector('#wf-next-result');if(nextResult)nextResult.hidden=true;
@@ -351,6 +392,10 @@
  document.querySelector('#wf-step-next')?.addEventListener('click',()=>{const i=guideNodes.indexOf(selectedNode);if(i===2){for(const step of form.querySelectorAll('[data-guide-step]')){if(step.dataset.guideStep==='preview')step.setAttribute('aria-current','step');else step.removeAttribute('aria-current');}submit.focus();submit.scrollIntoView({block:'nearest'});return;}const fieldsToCheck=i===0?['wallet','token']:['minimum'];for(const key of fieldsToCheck){const field=fields[key];if(!field.disabled&&!field.checkValidity()){field.reportValidity();return;}}selectNode(guideNodes[i+1]);form.querySelector('[data-node="'+guideNodes[i+1]+'"]').focus();});
  for(const node of form.querySelectorAll('[data-node]'))node.addEventListener('click',()=>selectNode(node.dataset.node));
  for(const button of document.querySelectorAll('.library-item[data-kind]'))button.addEventListener('click',()=>{fields.kind.value=button.dataset.kind;dirty();selectNode('trigger');});
+ thresholdSlider.addEventListener('input',()=>{
+  const minimum=readAmount(fields.minimum.value);
+  if(minimum!==null)fields.sample.value=String(minimum+BigInt(thresholdSlider.value));
+ });
  form.addEventListener('input',dirty);form.addEventListener('submit',e=>{e.preventDefault();run('preview');});
  save.addEventListener('click',()=>run('save'));document.querySelector('#wf-new').addEventListener('click',()=>{if(!busy)load(null);});
  exp.addEventListener('click',downloadPlan);

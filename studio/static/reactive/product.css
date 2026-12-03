@@ -96,3 +96,87 @@ body:has(#workbench)>.header{padding:12px max(3vw,16px);gap:12px}body:has(#workb
 
 /* V9.1 — optional read-only wallet preparation */
 .wallet-readiness{border:1px solid var(--line);background:#171c17;padding:16px;margin:16px 0;border-radius:6px}.wallet-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}.wallet-head>div:first-child{flex:1 1 260px;min-width:0}.wallet-head h3{margin:6px 0}.wallet-head p{font-size:13px;margin:6px 0}.wallet-summary,.wallet-networks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}.wallet-summary>div,.wallet-networks article{background:#101310;border:1px solid var(--line);padding:12px;min-width:0;border-radius:4px}.wallet-summary dt,.wallet-networks small{font-size:11px;color:var(--muted)}.wallet-summary dd{font-size:13px;overflow-wrap:anywhere;margin:5px 0 0}.wallet-networks{grid-template-columns:repeat(3,minmax(0,1fr))}.wallet-networks article{display:grid;gap:7px}.wallet-networks span{font-size:12px;color:var(--muted)}.wallet-networks output{overflow-wrap:anywhere;color:var(--accent);font-size:15px}.wallet-networks .button{font-size:12px;white-space:normal}#wallet-status{font-size:13px;overflow-wrap:anywhere}@media(max-width:720px){.wallet-summary,.wallet-networks{grid-template-columns:minmax(0,1fr)}.wallet-head .actions{width:100%}.wallet-head .button{flex:1 1 140px}}
+
+.rule-summary {
+  margin: 0 0 1rem;
+  padding: .75rem 1rem;
+  border: 1px solid #dce8df;
+  border-radius: 14px;
+  background: #f3f8f3;
+  color: #172d22;
+  overflow-wrap: anywhere;
+}
+
+.rule-summary h3, .rule-summary p { margin: 0; }
+.rule-summary h3 { font-size: .8rem; color: #365a48; }
+.rule-summary p { font-size: .95rem; font-weight: 600; }
+
+.threshold-simulator {
+  margin: .75rem 0;
+  padding: .75rem;
+  border: 1px solid #dce8df;
+  border-radius: 12px;
+  color: #173025;
+  background: #f6f8f6;
+}
+
+.threshold-simulator-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .25rem .75rem;
+}
+
+.threshold-simulator-heading label { margin: 0; color: inherit; }
+#wf-threshold-outcome {
+  padding: .125rem .5rem;
+  border-radius: .5rem;
+  background: #e5e9e6;
+  color: #33483d;
+  font-size: .8rem;
+  transition: color 160ms ease, background-color 160ms ease;
+}
+
+.threshold-simulator[data-outcome=matched] #wf-threshold-outcome {
+  background: #d8efdf;
+  color: #1c5031;
+}
+
+.threshold-simulator[data-outcome=blocked] #wf-threshold-outcome {
+  background: #f6e9ca;
+  color: #684813;
+}
+
+#wf-threshold-slider {
+  display: block;
+  width: 100%;
+  margin: .25rem 0;
+  padding: 0;
+  min-height: 24px;
+  border: 0;
+  background: transparent;
+  accent-color: #286044;
+  color-scheme: light;
+}
+
+#wf-threshold-slider:focus-visible { outline: 2px solid #286044; outline-offset: 3px; }
+#wf-threshold-help { margin: 0; color: #425d4f; font-size: .75rem; }
+
+#origin-activate-status {
+  overflow-wrap: anywhere;
+  border-inline-start: 3px solid var(--line);
+  padding-inline-start: .75rem;
+  transition: border-color 160ms ease;
+}
+
+#origin-activate-status[data-state=confirmed] { border-inline-start-color: var(--accent); }
+#origin-activate-status[data-state=pending],
+#origin-activate-status[data-state=recovery] { border-inline-start-color: #d9b975; }
+
+#proof-flow .receipt-details summary:focus-visible { outline-offset: 4px; }
+#proof-flow .receipt-details {
+  border-radius: .5rem;
+  transition: background-color 160ms ease;
+}
+#proof-flow .receipt-details[open] { background: #ffffff0b; }

@@ -95,6 +95,7 @@ function mount(win){
  const records=Object.create(null),savedAddresses=Object.create(null),wired=new Set();
  const wire=get('wire'),wireStatus=get('wire-status'),activateReview=get('activate-review'),activateSend=get('activate-send'),activateCheck=get('activate-check'),activateHash=get('activate-hash'),activateStatus=get('activate-status');
  let activation=null,activationPrepared=null,activationVerified=false,signal=null,signalPrepared=null,signalEvidence=null;
+ let activationWaitingForWallet=false;
  const signalReview=get('signal-review'),signalSend=get('signal-send'),signalCheck=get('signal-check'),signalHash=get('signal-hash'),signalValue=get('signal-value'),signalStatus=get('signal-status'),signalExport=get('signal-export'),signalTrace=get('signal-trace');
  const recover=get('recover'),recoverHash=get('recover-hash'),exportJournal=get('journal-export'),journalStatus=get('journal-status');
  function failStorage(){storageFault=true;journalStatus.textContent='Deployment storage unavailable or changed. Sending is blocked; preserve wallet activity and hashes.';}
@@ -129,7 +130,10 @@ function mount(win){
   activateSend.disabled=activateReview.disabled||!activationPrepared;
   activateCheck.disabled=busy||!canActivate()||!activation;
   activateHash.disabled=activateCheck.disabled||activation?.state!=='unknown';
-  activateStatus.textContent=activationVerified?'Activation receipt and recipient verified. Callback delivery not verified.':activation?(activation.state==='unknown'?'Unknown submission: recover with wallet transaction hash.':'Activation hash: '+activation.id+' · recheck required'):'Activation requires three wiring checks on the original plan.';
+  activateSend.textContent=activationWaitingForWallet?'Confirm in wallet…':activationVerified?'Activation verified':activation?.state==='submitted'?'Awaiting receipt verification':'Sign activation on Lasna';
+  activateStatus.dataset.state=activationVerified?'confirmed':activationWaitingForWallet||activation?.state==='submitted'?'pending':activation?.state==='unknown'?'recovery':'idle';
+  const activationMessage=activationWaitingForWallet?'Open your wallet to review the request.':activationVerified?'Activation receipt and recipient verified. Check execution evidence for callback delivery.':activation?(activation.state==='unknown'?'Unknown submission: recover with wallet transaction hash.':'Activation hash: '+activation.id+' · verify the receipt on Lasna.'):'Activation requires three wiring checks on the original plan.';
+  if(activateStatus.textContent!==activationMessage)activateStatus.textContent=activationMessage;
   signalReview.disabled=busy||!canSignal()||!!signal;
   signalSend.disabled=signalReview.disabled||!signalPrepared;
   signalCheck.disabled=busy||!canSignal()||!signal;
@@ -221,11 +225,11 @@ function mount(win){
  activateSend.addEventListener('click',async()=>{
   if(activateSend.disabled)return;const item=activationPrepared;busy=true;paint();let requested=false;
   try{await verifyWiring(item.p,bundle,item.snapshot,records,'reactor');const fees=await estimate(item.p,item.tx,CHAINS.reactor);if(fees.gas!==item.fees.gas||fees.gasPrice!==item.fees.gasPrice)throw Error('Fee changed; review again');await context(item.p,item.tx.from,CHAINS.reactor);if(item.current!==version||!canActivate()||wired.size!==3||wallet.provider!==item.p)throw Error('Context changed');
-   activation={state:'unknown',id:null,tx:item.tx};persist();requested=true;
+   activation={state:'unknown',id:null,tx:item.tx};persist();requested=true;activationWaitingForWallet=true;paint();
    const id=await item.p.request({method:'eth_sendTransaction',params:[{...item.tx,chainId:'0x'+CHAINS.reactor.toString(16)}]});
    if(!hash(id))throw Error('Unknown activation hash');activation={state:'submitted',id,tx:item.tx};persist();status.textContent='Activation submitted; verify receipt.';
   }catch(e){if(requested&&Number(e?.code)===4001){activation=null;try{persist();status.textContent='Activation rejected by wallet.';}catch(error){failStorage();}}else status.textContent=requested?'Activation outcome uncertain; do not resend.':e.message||'Activation blocked';}
-  finally{activationPrepared=null;data.hidden=true;busy=false;paint();}
+  finally{activationWaitingForWallet=false;activationPrepared=null;data.hidden=true;busy=false;paint();}
  });
  activateCheck.addEventListener('click',async()=>{
   if(activateCheck.disabled)return;const item=activation,id=item.id||activateHash.value.trim(),p=wallet.provider,snapshot=structuredClone(plan),current=version;
