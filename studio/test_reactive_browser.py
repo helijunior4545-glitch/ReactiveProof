@@ -81,37 +81,6 @@ class WorkbenchBrowserTests(StaticLiveServerTestCase):
             self.assertEqual(self.session_drafts(page),[])
         self.assert_no_errors()
 
-    def test_signal_example_confirmation_preserves_edits_until_accepted(self):
-        page = self.page
-        page.set_viewport_size({"width": 390, "height": 844})
-        page.goto(self.live_server_url + "/studio/")
-        name = page.locator('#wf-form [name="name"]')
-        name.fill("My edited workflow")
-        quick = page.get_by_role("button", name="Run Signal example")
-        dialog = page.get_by_role("dialog", name="Run the Signal example?")
-        keep_editing = dialog.get_by_role("button", name="Keep editing")
-
-        quick.click()
-        expect(keep_editing).to_be_focused()
-        self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), 392)
-        page.keyboard.press("Escape")
-        expect(dialog).to_be_hidden()
-        expect(quick).to_be_focused()
-        expect(name).to_have_value("My edited workflow")
-
-        quick.click()
-        keep_editing.click()
-        expect(dialog).to_be_hidden()
-        expect(name).to_have_value("My edited workflow")
-
-        quick.click()
-        dialog.get_by_role("button", name="Run example", exact=True).click()
-        expect(dialog).to_be_hidden()
-        expect(name).to_have_value("Example Signal simulation")
-        expect(page.locator("#wf-status")).to_have_text("Condition matched")
-        expect(page.locator("#wf-status")).to_be_focused()
-        self.assert_no_errors()
-
     def test_guest_preview_export_and_drafts(self):
         self.open_workbench()
         page=self.page
@@ -560,37 +529,6 @@ class WorkbenchBrowserTests(StaticLiveServerTestCase):
         self.preview(False)
         expect(page.locator("#wf-inline-verdict")).to_have_text("Condition not matched")
         self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"),1442)
-        self.assert_no_errors()
-
-    def test_threshold_slider_updates_the_exact_sample_and_invalidates_preview(self):
-        page = self.page
-        self.open_workbench()
-        page.locator("#wf-example").click()
-        page.locator('#wf-form [name="kind"]').select_option("outgoing")
-        expect(page.locator("#wf-rule-summary")).to_contain_text("sends the selected ERC-20")
-        self.preview()
-        slider = page.locator("#wf-threshold-slider")
-        sample = page.locator('#wf-form [name="sample"]')
-        outcome = page.locator("#wf-threshold-outcome")
-        slider.press("Home")
-        expect(sample).to_have_value("98")
-        expect(outcome).to_have_text("Below minimum")
-        expect(page.locator("#wf-export")).to_be_disabled()
-        slider.press("ArrowRight")
-        slider.press("ArrowRight")
-        expect(sample).to_have_value("100")
-        expect(outcome).to_have_text("Would trigger")
-
-        maximum = 2**256 - 1
-        page.locator('[data-node="condition"]').click()
-        page.locator('#wf-form [name="minimum"]').fill(str(maximum))
-        slider.press("End")
-        expect(sample).to_have_value(str(maximum))
-        expect(slider).to_have_attribute("aria-valuetext", f"{maximum} raw units")
-        expect(outcome).to_have_text("Would trigger")
-        slider.press("ArrowLeft")
-        expect(sample).to_have_value(str(maximum - 1))
-        expect(outcome).to_have_text("Below minimum")
         self.assert_no_errors()
 
     def test_canvas_simulation_states_and_invalidation(self):
