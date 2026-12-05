@@ -81,6 +81,41 @@ class WorkbenchBrowserTests(StaticLiveServerTestCase):
             self.assertEqual(self.session_drafts(page),[])
         self.assert_no_errors()
 
+    def test_transfer_comparison_keeps_simulation_and_evidence_separate(self):
+        page = self.page
+        page.goto(self.live_server_url + "/studio/")
+        page.get_by_role("link", name="05 · Compare transfers").click()
+        expect(page).to_have_url(self.live_server_url + "/studio/#compare")
+        compare = page.locator("#compare")
+        expect(compare).to_be_focused()
+        expect(page.locator("#build")).to_be_hidden()
+
+        api_requests = []
+        page.on("request", lambda request: api_requests.append(request.url)
+                if "/studio/api/" in request.url and request.method == "POST" else None)
+        below = compare.get_by_role("button", name="Test 99 USDC")
+        below.focus()
+        page.keyboard.press("Enter")
+        expect(compare.locator("#transfer-below [role=status]")).to_have_text("Simulating…")
+        expect(compare.locator("#transfer-below [role=status]")).to_have_text("Below minimum")
+        expect(compare.locator("#transfer-below li").nth(1)).to_have_attribute("data-stage-state", "blocked")
+        expect(compare.locator("#transfer-below li").last).to_contain_text("Callback skipped")
+
+        page.set_viewport_size({"width": 390, "height": 844})
+        page.emulate_media(reduced_motion="reduce")
+        compare.get_by_role("button", name="Test 100 USDC").click()
+        expect(compare.locator("#transfer-at [role=status]")).to_have_text("Would record an alert")
+        expect(compare.locator("#transfer-at li").last).to_have_attribute("data-stage-state", "passed")
+        self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), 392)
+        self.assertEqual(api_requests, [])
+
+        compare.get_by_role("link", name="View recorded Signal execution").click()
+        expect(page).to_have_url(self.live_server_url + "/studio/#verify")
+        expect(page.locator("#verify")).to_be_visible()
+        page.go_back()
+        expect(compare).to_be_visible()
+        self.assert_no_errors()
+
     def test_guest_preview_export_and_drafts(self):
         self.open_workbench()
         page=self.page

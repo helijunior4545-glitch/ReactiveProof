@@ -1,0 +1,43 @@
+<section id="compare" class="transfer-demo" data-wb-panel="compare" aria-labelledby="transfer-demo-title" hidden>
+  <header class="transfer-demo-header">
+    <span class="transfer-demo-mode">Simulation</span>
+    <h2 id="transfer-demo-title">Compare two transfers</h2>
+    <p>Assume an outgoing USDC transfer from the watched wallet. The rule records an alert at {{ transfer_demo_minimum }} USDC or more.</p>
+  </header>
+
+  <div class="transfer-demo-controls" hidden>
+    {% for case in transfer_demo_cases %}
+    <button class="button primary" type="button" data-transfer-run="{{ case.case }}" aria-controls="transfer-{{ case.case }}">
+      Test {{ case.value_raw }} USDC
+    </button>
+    {% endfor %}
+  </div>
+
+  <div class="transfer-demo-results">
+    {% for case in transfer_demo_cases %}
+    <article class="transfer-demo-case" id="transfer-{{ case.case }}" data-outcome="{{ case.matched|yesno:'matched,blocked' }}" aria-labelledby="transfer-title-{{ case.case }}">
+      <div>
+        <h3 id="transfer-title-{{ case.case }}">{{ case.value_raw }} USDC</h3>
+        <p class="transfer-demo-verdict" role="status">
+          {% if case.matched %}Would record an alert{% else %}Below minimum{% endif %}
+        </p>
+      </div>
+      <ol class="transfer-demo-path" aria-label="Simulated execution path">
+        <li data-stage-state="passed"><strong>Base Sepolia</strong><span>Origin event assumed</span></li>
+        <li data-stage-state="{% if case.matched %}passed{% else %}blocked{% endif %}">
+          <strong>Reactive Lasna</strong><span>{% if case.matched %}Threshold matched{% else %}Threshold not met{% endif %}</span>
+        </li>
+        <li data-stage-state="{% if case.matched %}passed{% else %}skipped{% endif %}">
+          <strong>Unichain Sepolia</strong><span>{% if case.matched %}Alert expected{% else %}Callback skipped{% endif %}</span>
+        </li>
+      </ol>
+    </article>
+    {% endfor %}
+    <div class="transfer-demo-evidence">
+      <p class="meta">The scenarios use sample values. They submit no transactions.</p>
+      {% if public_evidence.execution %}
+      <a href="#verify" data-wb-link="evidence">View recorded Signal execution →</a>
+      {% endif %}
+    </div>
+  </div>
+</section>

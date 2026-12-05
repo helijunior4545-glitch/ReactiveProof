@@ -8,7 +8,7 @@ from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
 from .reactive_evidence import ReceiptForm, NETWORKS
 from .reactive_correlation import correlate, hexword
-from .reactive_workflows import WORKFLOW_CATALOG
+from .reactive_workflows import WORKFLOW_CATALOG, boundary_cases
 
 SCHEMA="reactiveproof.public-execution.v1"
 MANIFEST=Path(__file__).with_name("public_execution.json")
@@ -99,6 +99,8 @@ class WorkbenchView(TemplateView):
     def get_context_data(self,**kwargs):
         context=super().get_context_data(**kwargs)
         context["workflow_catalog"]=WORKFLOW_CATALOG
+        context["transfer_demo_minimum"] = 100
+        context["transfer_demo_cases"] = boundary_cases(context["transfer_demo_minimum"])[:2]
         context["public_evidence"]=load_public()
         return context
 

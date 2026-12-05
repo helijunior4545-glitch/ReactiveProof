@@ -422,7 +422,7 @@
 (() => {
  const root=document.querySelector('#workbench');if(!root)return;
  const panels=[...root.querySelectorAll('[data-wb-panel]')],links=[...root.querySelectorAll('.wb-tabs [data-wb-link]')];
- const hashes={build:'build',events:'events',evidence:'verify',manage:'manage'};
+ const hashes={build:'build',events:'events',evidence:'verify',manage:'manage',compare:'compare'};
  let activePanel=null;
  function show(reposition=false){
   const key=Object.keys(hashes).find(k=>hashes[k]===location.hash.slice(1))||'build';
@@ -536,4 +536,44 @@
    catch{status.textContent='Clipboard unavailable. Select and copy the identifier manually.';}
   });
  }
+})();
+
+(() => {
+ const demo = document.querySelector('.transfer-demo');
+ if (!demo) return;
+ const controls = demo.querySelector('.transfer-demo-controls');
+ const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+ for (const button of controls.querySelectorAll('[data-transfer-run]')) {
+  const row = document.getElementById(button.getAttribute('aria-controls'));
+  const stages = [...row.querySelectorAll('[data-stage-state]')];
+  const finalStates = stages.map(stage => stage.dataset.stageState);
+  const verdict = row.querySelector('.transfer-demo-verdict');
+  const finalVerdict = verdict.textContent.trim();
+  let timers = [];
+
+  function finish() {
+   row.removeAttribute('data-running');
+   verdict.textContent = finalVerdict;
+  }
+
+  button.addEventListener('click', () => {
+   timers.forEach(timer => window.clearTimeout(timer));
+   timers = [];
+   if (reducedMotion.matches) {
+    stages.forEach((stage, index) => { stage.dataset.stageState = finalStates[index]; });
+    finish();
+    return;
+   }
+   stages.forEach(stage => { stage.dataset.stageState = 'waiting'; });
+   row.dataset.running = '';
+   verdict.textContent = 'Simulating…';
+   stages.forEach((stage, index) => {
+    timers.push(window.setTimeout(() => {
+     stage.dataset.stageState = finalStates[index];
+     if (index === stages.length - 1) finish();
+    }, 120 + index * 190));
+   });
+  });
+ }
+ controls.hidden = false;
 })();
